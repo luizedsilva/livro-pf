@@ -1,0 +1,206 @@
+# Referência Rápida {#sec-referencia}
+
+<!-- Base: novo. As mensagens de erro foram copiadas do GHC 9.8.4. Os exemplos das tabelas são conferidos automaticamente no GHC e no interpretador da página. -->
+
+Este apêndice reúne a sintaxe, as funções do Prelude e as mensagens de erro que aparecem no livro. Cada item indica o capítulo em que o assunto é explicado.
+
+::: {.content-visible when-format="html:js"}
+Teste aqui qualquer expressão das tabelas:
+
+```{.haskell .executavel programa="testes" expressao="zip [1, 2, 3] \"abc\""}
+import Data.Char
+import Data.List
+```
+:::
+
+## Sintaxe
+
+| Construção | Exemplo | Capítulo |
+|:-------------------|:----------------------------------------|:-----------|
+| comentário | `-- até o fim da linha` | [-@sec-introducao] |
+| tipo de uma função | `soma :: Int -> Int -> Int` | [-@sec-introducao] |
+| definição | `soma x y = x + y` | [-@sec-introducao] |
+| guardas | `| x > 0 = 1` | [-@sec-avaliacao] |
+| condicional | `if x > 0 then 1 else 0` | [-@sec-avaliacao] |
+| definições locais | `where y = x + 1` | [-@sec-avaliacao] |
+| função entre os argumentos | ``12 `mod` 5`` | [-@sec-recursao] |
+| operador como função | `(+) 5 3` | [-@sec-recursao] |
+| importação | `import Data.Char` | [-@sec-bool-char] |
+| padrões | `f 0`, `f _`, `f (x:xs)`, `f (a, b)` | [-@sec-recursao] a [-@sec-listas] |
+| lista | `[1, 2, 3]`, `1 : [2, 3]`, `[1 .. 9]` | [-@sec-listas] |
+| tupla | `("Ana", 21)` | [-@sec-listas] |
+| sinônimo de tipo | `type Dia = Int` | [-@sec-listas] |
+| seção | `(+1)`, `(>3)` | [-@sec-alta-ordem] |
+| composição | `length . filter even` | [-@sec-alta-ordem] |
+| expressão lambda | `\x -> x + 1` | [-@sec-lambda] |
+| restrição de classe | `f :: Ord a => a -> a -> Bool` | [-@sec-classes] |
+| instância | `instance Eq Ponto where` | [-@sec-classes] |
+| tipo novo | `data Cor = Azul | Verde deriving Show` | [-@sec-tipos] |
+| registro | `data P = P { nome :: String }` | [-@sec-tipos] |
+| escolha por padrões | `case m of Just x -> x; Nothing -> 0` | [-@sec-tipos] |
+
+A tabela de precedência dos operadores está no @sec-avaliacao. Duas regras resolvem a maior parte das dúvidas: a aplicação de função vem antes de qualquer operador, e, na incerteza, use parênteses.
+
+## Tipos
+
+| Tipo | Valores | Exemplo |
+|:-----------|:------------------------------------------|:-----------------|
+| `Int` | inteiros, com limite | `42` |
+| `Integer` | inteiros, sem limite | `2 ^ 100` |
+| `Double` | números com casas decimais | `3.14` |
+| `Bool` | valores lógicos | `True` |
+| `Char` | um caractere | `'a'` |
+| `String` | texto, o mesmo que `[Char]` | `"abc"` |
+| `[a]` | listas de elementos do tipo `a` | `[1, 2, 3]` |
+| `(a, b)` | pares | `(1, 'x')` |
+| `a -> b` | funções de `a` em `b` | `not` |
+| `Maybe a` | um valor ou nenhum | `Just 5` |
+| `Either a b` | um valor de um de dois tipos | `Right 5` |
+
+## Funções do Prelude
+
+As funções abaixo podem ser usadas sem `import`.
+
+### Números
+
+| Função | O que faz | Exemplo | Valor |
+|:--------------|:-------------------|:-----------------------------|:-----------|
+| `div`, `mod` | quociente e resto | `(div 17 5, mod 17 5)` | `(3,2)` |
+| `/` | divisão com casas decimais | `7 / 2` | `3.5` |
+| `^` | potência | `2 ^ 10` | `1024` |
+| `abs` | valor absoluto | `abs (-3)` | `3` |
+| `max`, `min` | maior e menor | `max 3 8` | `8` |
+| `even`, `odd` | é par? é ímpar? | `even 4` | `True` |
+| `gcd` | máximo divisor comum | `gcd 48 36` | `12` |
+| `sqrt` | raiz quadrada | `sqrt 16` | `4.0` |
+| `round` | arredonda para inteiro | `round 3.7` | `4` |
+| `fromIntegral` | converte um inteiro | `fromIntegral (length "abc") / 2` | `1.5` |
+
+### Listas
+
+| Função | O que faz | Exemplo | Valor |
+|:--------------|:-------------------|:-----------------------------|:-----------|
+| `head`, `tail` | cabeça e cauda | `tail [1, 2, 3]` | `[2,3]` |
+| `last`, `init` | último e os demais | `init [1, 2, 3]` | `[1,2]` |
+| `null` | é vazia? | `null []` | `True` |
+| `length` | comprimento | `length "abc"` | `3` |
+| `!!` | elemento da posição | `[5, 6, 7] !! 1` | `6` |
+| `++` | concatena duas listas | `[1] ++ [2, 3]` | `[1,2,3]` |
+| `concat` | concatena várias listas | `concat [[1], [2, 3]]` | `[1,2,3]` |
+| `reverse` | inverte | `reverse "abc"` | `"cba"` |
+| `elem` | pertence? | `elem 3 [1, 2, 3]` | `True` |
+| `take` | os primeiros | `take 2 [5, 6, 7]` | `[5,6]` |
+| `drop` | retira os primeiros | `drop 2 [5, 6, 7]` | `[7]` |
+| `replicate` | repete um valor | `replicate 3 'x'` | `"xxx"` |
+| `sum`, `product` | soma e produto | `product [2, 3, 4]` | `24` |
+| `maximum`, `minimum` | maior e menor | `minimum [5, 2, 7]` | `2` |
+| `zip` | forma pares | `zip [1] "ab"` | `[(1,'a')]` |
+| `lookup` | procura uma chave | `lookup 2 [(1, 'a'), (2, 'b')]` | `Just 'b'` |
+
+```{=latex}
+\newpage
+```
+
+### Funções de alta ordem
+
+| Função | O que faz | Exemplo | Valor |
+|:--------------|:-------------------|:-----------------------------|:-----------|
+| `map` | aplica a cada elemento | `map (*2) [1, 2, 3]` | `[2,4,6]` |
+| `filter` | seleciona | `filter even [1, 2, 4]` | `[2,4]` |
+| `foldr` | resume, pela direita | `foldr (-) 0 [1, 2, 3]` | `2` |
+| `foldl` | resume, pela esquerda | `foldl (-) 0 [1, 2, 3]` | `-6` |
+| `all`, `any` | todos? algum? | `any even [1, 3]` | `False` |
+| `takeWhile` | início que satisfaz | `takeWhile (<3) [1 .. 9]` | `[1,2]` |
+| `dropWhile` | retira o início | `dropWhile (<3) [1 .. 5]` | `[3,4,5]` |
+| `zipWith` | combina duas listas | `zipWith (+) [1, 2] [10, 20]` | `[11,22]` |
+| `flip` | troca os argumentos | `flip (-) 3 10` | `7` |
+
+### Outras
+
+| Função | O que faz | Exemplo | Valor |
+|:--------------|:-------------------|:-----------------------------|:-----------|
+| `fst`, `snd` | componentes de um par | `snd (1, 'x')` | `'x'` |
+| `show` | converte em texto | `show 42` | `"42"` |
+| `read` | converte de texto | `read "42" + 1` | `43` |
+| `compare` | compara dois valores | `compare 3 5` | `LT` |
+| `succ`, `pred` | próximo e anterior | `succ 'a'` | `'b'` |
+| `error` | interrompe com uma mensagem | | |
+
+### Outros módulos
+
+Estas funções exigem um `import` no início do programa:
+
+| Função | Módulo | Exemplo | Valor |
+|:--------------|:-------------------|:-----------------------------|:-----------|
+| `ord`, `chr` | `Data.Char` | `ord 'a'` | `97` |
+| `toUpper`, `toLower` | `Data.Char` | `toUpper 'a'` | `'A'` |
+| `isDigit`, `isAlpha` | `Data.Char` | `isDigit '7'` | `True` |
+| `sort` | `Data.List` | `sort [3, 1, 2]` | `[1,2,3]` |
+| `sortBy` | `Data.List` | `sortBy (flip compare) [3, 1, 2]` | `[3,2,1]` |
+| `nub` | `Data.List` | `nub [1, 2, 1, 3]` | `[1,2,3]` |
+
+A documentação completa pode ser consultada em <https://hackage.haskell.org/package/base>. O site **Hoogle**, em <https://hoogle.haskell.org>, procura funções pelo nome ou pelo **tipo**: pesquise `(a -> b) -> [a] -> [b]` e o primeiro resultado deve ser `map`.
+
+## Classes
+
+| Classe | O que permite | Métodos principais | Derivável? |
+|:-------------|:---------------------------|:----------------------|:-----------|
+| `Eq` | comparar por igualdade | `==`, `/=` | sim |
+| `Ord` | ordenar | `compare`, `<`, `<=`, `max` | sim |
+| `Show` | converter em texto | `show` | sim |
+| `Enum` | percorrer em sequência | `succ`, `pred`, `[a ..]` | sim |
+| `Bounded` | ter primeiro e último | `minBound`, `maxBound` | sim |
+| `Num` | somar e multiplicar | `+`, `-`, `*`, `abs` | não |
+| `Integral` | dividir com resto | `div`, `mod` | não |
+| `Fractional` | dividir | `/` | não |
+
+## Mensagens de erro comuns
+
+Uma mensagem do GHC começa com o arquivo, a linha e a coluna do problema:
+
+```
+Main.hs:5:15: error: [GHC-88464]
+    Variable not in scope: drobo :: t0 -> a0
+  |
+5 | main = print (drobo 4)
+  |               ^^^^^
+```
+
+Aqui, na linha 5, coluna 15, foi usado o nome `drobo`, que não existe. Leia sempre a **primeira** mensagem: as seguintes são, muitas vezes, consequência dela.
+
+### Erros de compilação
+
+**`Variable not in scope: ...`**\
+O nome não existe. As causas mais comuns são um erro de digitação, a troca entre maiúsculas e minúsculas ou a falta de um `import`.
+
+**`Couldn't match expected type 'Double' with actual type 'Int'`**\
+A função esperava um tipo e recebeu outro. Neste exemplo, falta `fromIntegral` para converter um inteiro. A mensagem mostra a expressão que causou o problema.
+
+**`No instance for 'Num Char' arising from a use of '+'`**\
+Uma operação foi usada com um tipo que não pertence à classe necessária, como em `'7' + 1`.
+
+**`No instance for 'Show (a0 -> a0)' ...`**\
+O resultado é uma função, e funções não podem ser mostradas. Em geral, faltou um argumento. Também ocorre com um número negativo sem parênteses: `abs -3` é lido como a subtração `abs - 3`. O certo é `abs (-3)`.
+
+**`parse error (possibly incorrect indentation or mismatched brackets)`**\
+Erro de sintaxe. Verifique o alinhamento das linhas, os parênteses, um `=` que falta em uma guarda ou um `if` sem `else`. O erro costuma estar **antes** da linha indicada.
+
+**`equations for 'f' have different numbers of arguments`**\
+Todas as equações de uma função devem ter a mesma quantidade de argumentos. Verifique se falta ou sobra um argumento em alguma delas.
+
+**`Parse error in pattern: f`**\
+Falta um par de parênteses em um padrão: `f x:xs = ...` deve ser `f (x:xs) = ...`.
+
+### Erros de execução
+
+**`Non-exhaustive patterns in function cabeca`**\
+Nenhuma equação se aplica ao argumento recebido. Falta tratar um caso, frequentemente a lista vazia. Com `:set -Wall`, o GHC avisa antes da execução.
+
+**`Prelude.head: empty list`**\
+`head` foi aplicada a uma lista vazia. As versões recentes do GHC avisam sobre o uso de `head` e `tail`, porque elas não funcionam com todas as listas. Prefira o casamento de padrão.
+
+**`divide by zero`**\
+O segundo argumento de `div` ou de `mod` é zero.
+
+**O programa não termina, ou esgota a memória**\
+Verifique a recursão: há um caso base? O argumento se aproxima dele a cada chamada? No GHCi, Ctrl+C interrompe o cálculo.

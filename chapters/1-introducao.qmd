@@ -1,0 +1,354 @@
+# Introdução à Programação Funcional {#sec-introducao}
+
+::: {.callout-note title="Objetivos do capítulo"}
+- Entender o que é um programa funcional
+- Ler e escrever definições simples em Haskell, com os seus tipos
+- Escolher entre resultados diferentes usando guardas
+- Carregar um programa no interpretador e avaliar expressões
+:::
+
+<!-- Base: slides da Aula 1, "Introdução" e "Hugs: Interpretador de Haskell". O Hugs foi trocado pelo GHCi. A avaliação passo a passo ("Cálculos em Haskell") fica no capítulo 2. Novos em relação aos slides: comparação com a programação imperativa, aplicação de funções, layout, erros comuns e exercícios. -->
+
+Quem já programou em C, Java ou Python está acostumado a pensar em um programa como uma sequência de comandos: leia um valor, guarde-o em uma variável, some 1, repita. Na **programação funcional**, o ponto de partida é outro. Um programa é um conjunto de **definições de funções**, e executá-lo é **calcular o valor de uma expressão** usando essas definições. É uma ideia próxima da matemática, em que se define $f(x) = x^2 + 1$ e depois se calcula $f(3)$.
+
+Neste livro, usamos a linguagem **Haskell**. Este capítulo apresenta o seu primeiro programa em Haskell, explica cada uma das suas partes e mostra como testá-lo.
+
+## Programar com funções
+
+Uma **função** recebe valores, os seus **argumentos**, e devolve um **resultado**. Para somar os números de 1 a $n$, um programa em C descreve **como** o cálculo é feito, passo a passo:
+
+```c
+int soma = 0;
+for (int i = 1; i <= n; i++)
+    soma = soma + i;
+```
+
+As variáveis `soma` e `i` mudam de valor a cada repetição, e é preciso acompanhar essas mudanças para entender o programa. Em Haskell, o mesmo resultado é descrito por uma expressão:
+
+```{.haskell .executavel expressao="somaAte 10"}
+somaAte :: Int -> Int
+somaAte n = sum [1..n]
+```
+
+A definição diz **o que** é o resultado: a soma dos números da lista que vai de 1 a `n`. Não há repetição explícita, nem variável que mude de valor.
+
+Essa diferença tem consequências importantes:
+
+- **Os valores não mudam.** Em Haskell, um nome é ligado a um valor de uma vez por todas, como na matemática. Não existe um comando de atribuição como `x = x + 1`.
+- **O resultado de uma função depende só dos seus argumentos.** Com os mesmos argumentos, a função devolve sempre o mesmo resultado. Funções assim são chamadas de **puras** e são mais fáceis de entender e de testar, porque cada uma pode ser examinada separadamente.
+- **Funções são valores.** Elas podem ser passadas como argumento e devolvidas como resultado, assunto do @sec-alta-ordem.
+
+Haskell é uma linguagem funcional **pura**, que segue essas ideias em toda a linguagem. O nome é uma homenagem ao matemático e lógico Haskell Curry. Outras linguagens, como Python, Java e JavaScript, também adotaram recursos da programação funcional.
+
+## O primeiro programa {#sec-primeiro-programa}
+
+Um programa em Haskell, também chamado de **script**, é um arquivo de texto com definições. O exemplo abaixo tem quatro delas. Leia o programa inteiro, tente descobrir o que cada definição faz e depois execute a expressão sugerida:
+
+```{.haskell .executavel programa="exemplo" expressao="square 5"}
+-- example.hs
+
+answer :: Int
+answer = 42
+
+square :: Int -> Int
+square x = x * x
+
+allEqual :: Int -> Int -> Int -> Bool
+allEqual m n p = (m == n) && (n == p)
+
+maxi :: Int -> Int -> Int
+maxi m n
+  | m >= n    = m
+  | otherwise = n
+```
+
+Experimente também `answer`, `allEqual 2 2 3` e `maxi 3 4`. As próximas seções explicam o programa parte por parte.
+
+### Comentários
+
+O símbolo `--` inicia um **comentário**: tudo o que está à sua direita, até o fim da linha, é ignorado pelo compilador. Um comentário de várias linhas fica entre `{-` e `-}`:
+
+```haskell
+-- comentário de uma linha
+
+{- comentário
+   de várias linhas -}
+```
+
+### Tipos
+
+Todo valor em Haskell tem um **tipo**, que indica a que conjunto de valores ele pertence. Os tipos usados neste capítulo são:
+
+| Tipo | Valores | Exemplos |
+|---|---|---|
+| `Int` | números inteiros | `42`, `0`, `-7` |
+| `Bool` | valores lógicos | `True`, `False` |
+| `String` | textos | `"Haskell"` |
+
+A linha
+
+```haskell
+answer :: Int
+```
+
+é uma **declaração de tipo**. O símbolo `::` pode ser lido como "é do tipo": `answer` é do tipo `Int`. A linha seguinte, `answer = 42`, é a definição propriamente dita, que dá o valor de `answer`.
+
+Se o tipo declarado não combina com a definição, o programa não é aceito. Os tipos são verificados **antes** da execução, e muitos erros são descobertos sem que seja preciso testar o programa. O programa abaixo tem um erro desse tipo, porque o valor dado é um texto. Execute-o, leia a mensagem e depois corrija a definição:
+
+```{.haskell .executavel expressao="resposta"}
+resposta :: Int
+resposta = "quarenta e dois"
+```
+
+As declarações de tipo das funções quase sempre podem ser omitidas, porque Haskell consegue descobrir o tipo a partir da definição. Mesmo assim, escrevê-las é um bom hábito: elas documentam o programa e tornam as mensagens de erro mais claras.
+
+### Nomes
+
+A escolha entre letras maiúsculas e minúsculas não é livre em Haskell:
+
+- nomes de **funções**, de valores e de argumentos começam com letra **minúscula**: `answer`, `square`, `x`;
+- nomes de **tipos** começam com letra **maiúscula**: `Int`, `Bool`.
+
+Depois da primeira letra, um nome pode ter letras, algarismos, o sublinhado (`_`) e o apóstrofo (`'`). Maiúsculas e minúsculas são diferentes: `maxi` e `maxI` são dois nomes distintos. Nomes formados por várias palavras costumam ser escritos juntos, com maiúscula no início de cada palavra a partir da segunda, como em `allEqual`.
+
+## Definição de funções
+
+O tipo de uma função é escrito com setas. A declaração
+
+```haskell
+square :: Int -> Int
+```
+
+diz que `square` recebe um `Int` e devolve um `Int`. A equação
+
+```haskell
+square x = x * x
+```
+
+define o resultado. O nome `x`, à esquerda do sinal de igual, é o **argumento**: ele representa o valor que for dado à função. À direita está a expressão que calcula o resultado.
+
+Quando há mais de um argumento, há mais de uma seta. O **último** tipo é o do resultado, e os anteriores são os dos argumentos:
+
+```haskell
+allEqual :: Int -> Int -> Int -> Bool
+allEqual m n p = (m == n) && (n == p)
+```
+
+A função `allEqual` recebe três valores do tipo `Int` e devolve um `Bool`, que diz se os três são iguais. O operador `==` compara dois valores, e `&&` é o "e" lógico, que resulta em `True` somente quando os dois lados são `True`. Não confunda `==`, que faz uma comparação, com `=`, que faz uma definição.
+
+### Aplicação de funções
+
+Para aplicar uma função, escreve-se o seu nome seguido dos argumentos, separados por **espaços**. Os argumentos não ficam entre parênteses, nem são separados por vírgulas:
+
+| Matemática | C, Java, Python | Haskell |
+|---|---|---|
+| $f(x)$ | `f(x)` | `f x` |
+| $f(x, y)$ | `f(x, y)` | `f x y` |
+| $f(g(x))$ | `f(g(x))` | `f (g x)` |
+| $f(x) + y$ | `f(x) + y` | `f x + y` |
+| $f(x + y)$ | `f(x + y)` | `f (x + y)` |
+
+Os parênteses servem para agrupar. Eles são necessários quando um argumento é ele próprio uma expressão, como nas linhas de $f(g(x))$ e $f(x + y)$. A aplicação de função tem prioridade maior que a de qualquer operador. Por isso, `square 2 + 1` significa `(square 2) + 1`:
+
+```{.haskell .executavel programa="exemplo" expressao="square 2 + 1"}
+-- Este bloco usa as definições do programa acima.
+```
+
+Compare com `square (2 + 1)`. Experimente também `square (-3)`. Os parênteses são obrigatórios em argumentos negativos: `square -3` é lido como uma subtração, "`square` menos 3", e resulta em erro.
+
+### Definições que usam outras definições
+
+Uma função pode usar qualquer outra definição do programa, em qualquer ordem. A soma dos quadrados de dois números usa `square` duas vezes, e a quarta potência de um número é o quadrado do seu quadrado:
+
+```{.haskell .executavel programa="exemplo" expressao="sumSquares 3 4"}
+sumSquares :: Int -> Int -> Int
+sumSquares x y = square x + square y
+
+potencia4 :: Int -> Int
+potencia4 x = square (square x)
+```
+
+É assim que os programas funcionais crescem: funções pequenas e bem definidas são combinadas para formar funções maiores.
+
+## Guardas
+
+Muitas funções têm resultados diferentes conforme o caso. O maior de dois números, por exemplo, pode ser o primeiro ou o segundo:
+
+```haskell
+maxi :: Int -> Int -> Int
+maxi m n
+  | m >= n    = m
+  | otherwise = n
+```
+
+Cada linha iniciada por `|` é uma **cláusula**, formada por uma condição, chamada de **guarda**, e por um resultado. As guardas são testadas de cima para baixo, e o resultado é o da primeira que for verdadeira. A definição é lida assim: "o valor de `maxi m n` é `m`, se `m` é maior ou igual a `n`; caso contrário, é `n`".
+
+A guarda `otherwise`, que significa "caso contrário", é sempre verdadeira. Colocada na última cláusula, ela garante que todos os casos sejam tratados. Se nenhuma guarda for verdadeira, a execução termina com um erro.
+
+Pode haver quantas cláusulas forem necessárias:
+
+```{.haskell .executavel programa="exemplo" expressao="sinal (-8)"}
+sinal :: Int -> String
+sinal x
+  | x > 0     = "positivo"
+  | x < 0     = "negativo"
+  | otherwise = "zero"
+```
+
+Para o maior de três números, podemos escrever três guardas ou aproveitar `maxi`:
+
+```{.haskell .executavel programa="exemplo" expressao="maxTres 4 9 6"}
+maxTres :: Int -> Int -> Int -> Int
+maxTres a b c = maxi (maxi a b) c
+```
+
+A segunda forma é mais curta e mais fácil de conferir: se `maxi` está correta, `maxTres` também está.
+
+Duas cláusulas com guardas também podem ser escritas com `if`, `then` e `else`. Como toda expressão precisa ter um valor, o `else` é obrigatório em Haskell:
+
+```haskell
+maxi m n = if m >= n then m else n
+```
+
+### A posição do texto importa
+
+Em Haskell, não há chaves nem ponto e vírgula para marcar o fim de cada definição. O que indica essa estrutura é a **indentação**, isto é, o espaço no início das linhas:
+
+- toda definição começa na primeira coluna;
+- uma linha que começa mais à direita continua a definição anterior.
+
+Por isso, as guardas de `maxi` são escritas com um recuo. Se elas começassem na primeira coluna, o programa teria um erro de sintaxe. Use espaços, e não tabulações, para fazer o recuo, porque a largura de uma tabulação varia de um editor para outro.
+
+## O interpretador GHCi
+
+O compilador de Haskell mais usado é o **GHC** (*Glasgow Haskell Compiler*). Com ele vem o **GHCi**, um **interpretador**: um programa que lê uma expressão, calcula o seu valor, mostra o resultado e espera a próxima. A instalação é descrita no @sec-ambiente.
+
+Ao ser iniciado, o GHCi carrega o **Prelude**, um módulo com as funções mais usadas da linguagem, e mostra o sinal `ghci>`, que indica que ele está esperando:
+
+```
+$ ghci
+GHCi, version 9.8.4: https://www.haskell.org/ghc/  :? for help
+ghci> 2 + 3
+5
+ghci> (1 * 6) == (3 `div` 5)
+False
+ghci> sum [1..10]
+55
+ghci> reverse "haskell"
+"lleksah"
+```
+
+A função `div` faz a divisão inteira, e `reverse` inverte uma lista ou um texto. A escrita `` 3 `div` 5 ``, com o nome da função entre crases, é explicada no @sec-recursao.
+
+::: {.content-visible when-format="html:js"}
+Nos blocos executáveis desta página, o campo `ghci>` faz o mesmo papel. Teste com as expressões acima:
+:::
+
+```{.haskell .executavel expressao="reverse \"haskell\""}
+-- Sem programa: basta digitar as expressões no interpretador.
+```
+
+### Carregando um programa
+
+As definições de um programa são escritas em um arquivo, com a extensão `.hs`, em um editor de textos. Se o programa da @sec-primeiro-programa estiver no arquivo `example.hs`, ele é carregado com o comando `:load`:
+
+```
+ghci> :load example.hs
+[1 of 1] Compiling Main             ( example.hs, interpreted )
+Ok, one module loaded.
+ghci> maxi 3 4
+4
+```
+
+A partir daí, as funções do arquivo podem ser usadas nas expressões, junto com as do Prelude. Ao alterar o arquivo no editor, salve-o e use `:reload` para carregar a nova versão.
+
+As linhas que começam com dois-pontos são **comandos** do interpretador, e não expressões em Haskell. Os principais são:
+
+| Comando | Abreviação | Efeito |
+|---|---|---|
+| `:load arquivo` | `:l` | carrega um programa |
+| `:reload` | `:r` | carrega de novo o último programa |
+| `:type expressão` | `:t` | mostra o tipo da expressão |
+| `:help` | `:?` | lista os comandos |
+| `:quit` | `:q` | encerra o interpretador |
+
+O comando `:type` é muito útil para conferir se uma função é o que se imagina:
+
+```{.haskell .executavel programa="exemplo" expressao=":type allEqual"}
+-- Este bloco também usa as definições do programa example.hs.
+```
+
+### Módulos
+
+Um **módulo** é uma coleção de definições guardada em um arquivo. O nome do módulo é dado na primeira linha do programa, e começa com letra maiúscula:
+
+```haskell
+module Exemplo where
+
+answer :: Int
+answer = 42
+```
+
+O arquivo deve ter o mesmo nome do módulo, neste caso `Exemplo.hs`. Quando essa linha não existe, como no nosso `example.hs`, o módulo recebe o nome `Main`. Foi o nome que apareceu na mensagem do `:load`. Os programas deste livro omitem a linha `module`.
+
+## Quando algo dá errado
+
+Errar faz parte de programar, e aprender a ler as mensagens de erro economiza muito tempo. As mensagens indicam a **linha** e a **coluna** do problema. Leia primeiro essa posição e procure o erro ali ou um pouco antes. No início, quase todos os erros são de um destes tipos:
+
+| Erro | Exemplo | Causa |
+|---|---|---|
+| nome não definido | `sqare 3` | erro de digitação, ou programa não carregado |
+| tipos incompatíveis | `square True` | argumento de um tipo que a função não aceita |
+| erro de sintaxe | `square (3` | falta de parêntese, ou recuo errado |
+
+Provoque cada um deles no bloco abaixo e compare as mensagens:
+
+```{.haskell .executavel programa="exemplo" expressao="square True"}
+-- Troque a expressão pelos exemplos da tabela.
+```
+
+::: {.content-visible when-format="html:js"}
+As mensagens do botão **Executar** são mais curtas e estão, em parte, traduzidas. Com **Rodar no GHC**, você vê a mensagem do GHC, em inglês, que é a que aparece no GHCi instalado no seu computador.
+:::
+
+## Resumo
+
+- Um programa funcional é um conjunto de definições, e executá-lo é calcular o valor de uma expressão.
+- `nome :: Tipo` declara um tipo, e `nome = expressão` faz uma definição.
+- Em `Int -> Int -> Bool`, o último tipo é o do resultado, e os demais são os dos argumentos.
+- Uma função é aplicada escrevendo-se os argumentos ao lado do nome, separados por espaços. Os parênteses servem para agrupar.
+- As guardas escolhem o resultado conforme a primeira condição verdadeira.
+- No GHCi, `:load` carrega um programa, `:reload` o atualiza e `:type` mostra o tipo de uma expressão.
+
+No próximo capítulo, veremos em detalhes como o valor de uma expressão é calculado.
+
+## Exercícios
+
+Use o bloco abaixo para escrever e testar as suas funções. Ele inclui o programa do capítulo.
+
+```{.haskell .executavel programa="exemplo" expressao="cubo 3"}
+cubo :: Int -> Int
+cubo x = x * square x
+```
+
+1. Sem usar o computador, dê o valor de cada expressão. Depois, confira.
+   (a) `square 3 + square 4`
+   (b) `square (square 2)`
+   (c) `maxi (square 3) 10`
+   (d) `allEqual (maxi 2 5) 5 (square 2 + 1)`
+2. Diga por que cada expressão abaixo está errada e como corrigi-la.
+   (a) `maxi (3, 4)`
+   (b) `square square 2`
+   (c) `maxi 3 -4`
+   (d) `square 2 3`
+3. Escreva `minTres :: Int -> Int -> Int -> Int`, que devolve o menor de três números. Defina antes uma função para o menor de dois.
+4. Escreva `ehPar :: Int -> Bool`, que diz se um número é par. A expressão `mod n 2` dá o resto da divisão de `n` por 2. Você precisou de guardas?
+5. Escreva `absoluto :: Int -> Int`, que devolve o valor absoluto de um número, primeiro com guardas e depois com `if`.
+6. Escreva `quantosIguais :: Int -> Int -> Int -> Int`, que recebe três números e devolve quantos deles são iguais entre si: 3, 2 ou 0.
+7. Escreva `situacao :: Int -> String`, que recebe uma nota de 0 a 100 e devolve `"aprovado"`, se a nota é pelo menos 60, `"recuperacao"`, se está entre 30 e 59, e `"reprovado"`, nos demais casos. O que acontece se a ordem das guardas for trocada?
+8. A função `maxTres` foi definida com `maxi`. Escreva outra versão usando só guardas, sem chamar `maxi`. Qual das duas é mais fácil de entender? Por quê?
+9. Considere a definição `misterio a b c = (a /= b) && (b /= c) && (a /= c)`, em que `/=` significa "diferente". O que ela calcula? Qual é o seu tipo, se os argumentos são inteiros? Confira com `:type`, depois de escrever a declaração. Por que `(a /= b) && (b /= c)` não seria suficiente?
+
+## Leituras complementares {.unnumbered}
+
+Os primeiros capítulos de @thompson-haskell apresentam a programação funcional com mais exemplos. Uma introdução mais informal está em @learnyouahaskell. Este capítulo também tem como base o material de @vladimir-introducao.

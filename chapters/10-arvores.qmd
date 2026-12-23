@@ -1,0 +1,340 @@
+# Árvores {#sec-arvores}
+
+::: {.callout-note title="Objetivos do capítulo"}
+- Representar árvores binárias com um tipo recursivo
+- Escrever funções que percorrem uma árvore
+- Produzir os percursos em pré-ordem, em ordem e em pós-ordem
+- Inserir, procurar e remover valores em uma árvore binária de busca
+:::
+
+<!-- Base: slides da Aula 8 (de Marcos Vyctor Fonseca Galupo e Felipe Araújo Correia). Mudança: o tipo Tree não tem o construtor Leaf, porque Leaf x e Node x Empty Empty representariam a mesma árvore (ver pendencias-prof-eliseu.txt). A inserção, proposta como exercício nos slides, é resolvida no texto. Novos em relação aos slides: medidas, mapTree, desenha, busca, ordenação, remoção, eficiência, foldTree, árvores com muitos filhos e exercícios. -->
+
+Uma lista organiza os seus elementos em sequência: cada um tem, no máximo, um sucessor. Muitas informações, porém, são organizadas em **hierarquia**. As pastas de um computador contêm outras pastas, uma pessoa tem vários descendentes, e uma expressão aritmética é formada por outras expressões. A estrutura de dados que representa hierarquias é a **árvore**. Este capítulo reúne quase tudo o que vimos: tipos recursivos, casamento de padrão, classes e funções de alta ordem.
+
+## O que é uma árvore
+
+Uma árvore é formada por **nós**, e cada nó guarda um valor. Veja um exemplo:
+
+```
+          5
+        /   \
+       3     8
+      / \     \
+     1   4     9
+```
+
+Alguns termos são usados com frequência:
+
+- a **raiz** é o nó do topo, por onde se entra na árvore. Aqui, é o nó 5;
+- os **filhos** de um nó são os que estão ligados logo abaixo dele. Os filhos de 3 são 1 e 4, e 3 é o **pai** deles;
+- uma **folha** é um nó sem filhos. As folhas são 1, 4 e 9;
+- uma **subárvore** é a árvore formada por um nó e todos os que estão abaixo dele.
+
+Quando cada nó tem no máximo dois filhos, chamados de esquerdo e direito, a árvore é **binária**. No desenho, o nó 8 só tem o filho direito.
+
+## Árvores binárias em Haskell
+
+A definição do tipo segue uma observação simples: os filhos de um nó são, eles mesmos, árvores. Uma árvore binária é, então:
+
+- **vazia**, ou
+- um **nó**, com um valor, uma subárvore esquerda e uma subárvore direita.
+
+Em Haskell, essa frase é escrita quase da mesma forma:
+
+```{.haskell .executavel programa="arvore" expressao="exemplo"}
+data Tree a = Empty
+            | Node a (Tree a) (Tree a)
+  deriving (Eq, Show)
+
+-- um nó sem filhos
+folha :: a -> Tree a
+folha x = Node x Empty Empty
+
+exemplo :: Tree Int
+exemplo = Node 5 (Node 3 (folha 1) (folha 4))
+                 (Node 8 Empty (folha 9))
+```
+
+O tipo tem um parâmetro, `a`, que é o tipo dos valores guardados: `Tree Int` é uma árvore de inteiros, e `Tree String`, uma árvore de textos. O construtor `Empty` indica a ausência de uma subárvore, como à esquerda do nó 8.
+
+Compare com o tipo `Lista`, do @sec-tipos. Uma lista tem **um** componente do próprio tipo, e uma árvore binária tem **dois**. Por isso, as funções sobre árvores fazem, em geral, duas chamadas recursivas.
+
+::: {.callout-note title="Um construtor para as folhas?"}
+Em outros textos, a definição tem também um construtor `Leaf a`, para as folhas. Ele deixa algumas árvores mais curtas, mas cria um problema: `Leaf 1` e `Node 1 Empty Empty` seriam a **mesma** árvore, escrita de duas formas, e `==` diria que são diferentes. Além disso, cada função precisaria de mais uma equação. Aqui, usamos a função `folha`, que dá a mesma comodidade.
+:::
+
+### Desenhando a árvore
+
+O texto mostrado por `Show` é correto, mas difícil de ler. A função abaixo desenha a árvore deitada, com a raiz à esquerda. Para vê-la na posição usual, incline a cabeça para a esquerda:
+
+```{.haskell .executavel programa="arvore" expressao="putStr (desenha exemplo)"}
+desenha :: Show a => Tree a -> String
+desenha t = nivel 0 t
+  where
+    nivel _ Empty        = ""
+    nivel n (Node x e d) =
+      nivel (n + 1) d
+        ++ replicate (4 * n) ' ' ++ show x ++ "\n"
+        ++ nivel (n + 1) e
+```
+
+A subárvore direita é escrita primeiro, porque fica acima no desenho. O argumento `n` é a profundidade do nó e determina o recuo da linha. A função `replicate`, do Prelude, repete um elemento, e `putStr` mostra o texto com as quebras de linha.
+
+## Funções sobre árvores
+
+Para escrever uma função sobre árvores, seguimos a estrutura do tipo, como vimos no capítulo anterior:
+
+1. Qual é o resultado para a árvore vazia?
+2. Se eu já soubesse os resultados para as duas subárvores, como obteria o resultado para o nó?
+
+As duas funções abaixo calculam a quantidade de nós e a altura, isto é, a quantidade de níveis:
+
+```{.haskell .executavel programa="arvore" expressao="(tamanho exemplo, altura exemplo)"}
+tamanho :: Tree a -> Int
+tamanho Empty        = 0
+tamanho (Node _ e d) = 1 + tamanho e + tamanho d
+
+altura :: Tree a -> Int
+altura Empty        = 0
+altura (Node _ e d) = 1 + max (altura e) (altura d)
+```
+
+Elas têm a mesma forma e só diferem no modo de combinar os resultados das subárvores: uma soma, a outra escolhe o maior. Veja o cálculo da altura da subárvore direita do exemplo:
+
+```
+altura (Node 8 Empty (folha 9))
+= 1 + max (altura Empty) (altura (folha 9))
+= 1 + max 0 (1 + max (altura Empty) (altura Empty))
+= 1 + max 0 1
+= 2
+```
+
+Também podemos aplicar uma função a todos os valores, como `map` faz com as listas. A forma da árvore não muda:
+
+```{.haskell .executavel programa="arvore" expressao="putStr (desenha (mapTree (*10) exemplo))"}
+mapTree :: (a -> b) -> Tree a -> Tree b
+mapTree _ Empty        = Empty
+mapTree f (Node x e d) = Node (f x) (mapTree f e) (mapTree f d)
+```
+
+## Percursos
+
+**Percorrer** uma árvore é visitar todos os seus nós em uma certa ordem. Em uma lista, a ordem natural é do início ao fim. Em uma árvore binária, há três ordens usuais, que diferem no momento em que a raiz é visitada:
+
+- em **pré-ordem**: a raiz, a subárvore esquerda e a subárvore direita;
+- em **ordem**: a subárvore esquerda, a raiz e a subárvore direita;
+- em **pós-ordem**: a subárvore esquerda, a subárvore direita e a raiz.
+
+Cada função devolve a lista dos valores na ordem da visita. Note como as definições repetem as frases acima:
+
+```{.haskell .executavel programa="arvore" expressao="emOrdem exemplo"}
+preOrdem :: Tree a -> [a]
+preOrdem Empty        = []
+preOrdem (Node x e d) = [x] ++ preOrdem e ++ preOrdem d
+
+emOrdem :: Tree a -> [a]
+emOrdem Empty        = []
+emOrdem (Node x e d) = emOrdem e ++ [x] ++ emOrdem d
+
+posOrdem :: Tree a -> [a]
+posOrdem Empty        = []
+posOrdem (Node x e d) = posOrdem e ++ posOrdem d ++ [x]
+```
+
+Os resultados para a árvore do exemplo são:
+
+| Percurso | Resultado |
+|---|---|
+| `preOrdem exemplo` | `[5,3,1,4,8,9]` |
+| `emOrdem exemplo` | `[1,3,4,5,8,9]` |
+| `posOrdem exemplo` | `[1,4,3,9,8,5]` |
+
+A mesma regra vale dentro de cada subárvore. No percurso em ordem, por exemplo, percorre-se toda a subárvore de raiz 3, também em ordem, antes de visitar o 5.
+
+Repare que `emOrdem` devolveu os números em **ordem crescente**. Isso não vale para qualquer árvore. Aconteceu porque a árvore do exemplo é de um tipo especial.
+
+## Árvores binárias de busca
+
+Em uma **árvore binária de busca**, todo nó satisfaz a seguinte propriedade:
+
+- os valores da subárvore esquerda são **menores** que o do nó;
+- os valores da subárvore direita são **maiores** que o do nó.
+
+A propriedade vale para todos os nós, e não só para a raiz. O compilador não a verifica: cabe às funções que constroem a árvore garanti-la.
+
+### Busca
+
+A vantagem dessa organização aparece quando procuramos um valor. Basta compará-lo com o da raiz para saber em qual lado ele pode estar, e a outra subárvore é ignorada por completo:
+
+```{.haskell .executavel programa="arvore" expressao="map (\\x -> pertence x exemplo) [4, 7]"}
+pertence :: Ord a => a -> Tree a -> Bool
+pertence _ Empty = False
+pertence x (Node y e d)
+  | x == y    = True
+  | x < y     = pertence x e
+  | otherwise = pertence x d
+```
+
+A restrição `Ord a` é necessária porque a função compara valores. Diferentemente das funções anteriores, só **uma** das chamadas recursivas é feita em cada passo:
+
+```
+pertence 4 exemplo
+   ?? 4 < 5  = True          -- procura à esquerda
+= pertence 4 (Node 3 (folha 1) (folha 4))
+   ?? 4 < 3  = False         -- procura à direita
+= pertence 4 (folha 4)
+   ?? 4 == 4 = True
+= True
+```
+
+### Inserção
+
+Para inserir um valor, fazemos o mesmo caminho da busca, até chegar a uma árvore vazia. É ali que o novo nó deve ficar:
+
+```{.haskell .executavel programa="arvore" expressao="putStr (desenha (insere 7 exemplo))"}
+insere :: Ord a => a -> Tree a -> Tree a
+insere x Empty = folha x
+insere x (Node y e d)
+  | x < y     = Node y (insere x e) d
+  | x > y     = Node y e (insere x d)
+  | otherwise = Node y e d
+```
+
+O último caso trata um valor que já está na árvore: ela é devolvida sem mudança, e por isso não há valores repetidos.
+
+Como sempre, a árvore original **não é modificada**. O resultado é outra árvore, com o novo valor. Isso não significa que tudo seja copiado. Só os nós do caminho percorrido são criados novamente, e as outras subárvores são compartilhadas entre as duas árvores. O compartilhamento é seguro porque nenhuma delas pode ser alterada.
+
+### De uma lista a uma árvore
+
+Para construir uma árvore a partir de uma lista, inserimos os elementos um a um, começando com a árvore vazia. É um trabalho para `foldl`, com a árvore como acumulador:
+
+```{.haskell .executavel programa="arvore" expressao="ordena [5, 3, 8, 1, 4, 9, 3]"}
+deLista :: Ord a => [a] -> Tree a
+deLista xs = foldl (\t x -> insere x t) Empty xs
+
+ordena :: Ord a => [a] -> [a]
+ordena xs = emOrdem (deLista xs)
+```
+
+A função `ordena` é um ganho extra. O percurso em ordem de uma árvore de busca visita os valores menores que a raiz, depois a raiz e depois os maiores, e dá uma lista ordenada. Observe que os valores repetidos são eliminados.
+
+### Remoção
+
+A remoção é a operação mais delicada. Encontrado o nó, é preciso juntar as suas duas subárvores em uma só, sem perder a propriedade da busca. Há dois casos:
+
+- se uma das subárvores é vazia, o resultado é a outra;
+- se nenhuma é vazia, um valor precisa ocupar o lugar do que foi removido. Ele deve ser maior que todos os da esquerda e menor que os demais da direita. O **menor valor da subárvore direita** atende às duas condições.
+
+```{.haskell .executavel programa="arvore" expressao="putStr (desenha (remove 5 exemplo))"}
+remove :: Ord a => a -> Tree a -> Tree a
+remove _ Empty = Empty
+remove x (Node y e d)
+  | x < y     = Node y (remove x e) d
+  | x > y     = Node y e (remove x d)
+  | otherwise = junta e d
+
+junta :: Ord a => Tree a -> Tree a -> Tree a
+junta Empty d = d
+junta e Empty = e
+junta e d     = Node m e (remove m d)
+  where
+    m = menor d
+
+-- só é usada com árvores não vazias
+menor :: Tree a -> a
+menor (Node x Empty _) = x
+menor (Node _ e _)     = menor e
+```
+
+O menor valor de uma árvore de busca é encontrado seguindo sempre para a esquerda. A função `menor` não tem uma equação para a árvore vazia. Aqui isso não causa erro, porque `junta` só a utiliza depois de tratar as subárvores vazias. Uma versão para uso geral deveria devolver um `Maybe a`.
+
+### Eficiência
+
+A busca, a inserção e a remoção percorrem um único caminho a partir da raiz. O trabalho, portanto, depende da **altura** da árvore, e não da quantidade de nós. Uma árvore bem distribuída com 1000 nós tem altura 10: são suficientes 10 passos para encontrar qualquer valor. Em uma lista, poderiam ser necessários 1000.
+
+Mas a altura depende da **ordem de inserção**. Se os valores já chegam ordenados, cada um é inserido à direita do anterior, e a árvore se transforma em uma lista:
+
+```{.haskell .executavel programa="arvore" expressao="(altura (deLista [4, 2, 6, 1, 3, 5, 7]), altura (deLista [1 .. 7]))"}
+-- Este bloco usa as funções altura e deLista, definidas acima.
+```
+
+As duas árvores têm os mesmos sete valores, mas alturas 3 e 7. Há árvores que se reorganizam a cada inserção para manter a altura pequena, chamadas de **balanceadas**, como as árvores AVL e as rubro-negras. A biblioteca `containers`, que acompanha o GHC, usa árvores balanceadas nos módulos `Data.Set` e `Data.Map`. São eles que devem ser usados em programas reais.
+
+## Dobrando árvores
+
+As funções `tamanho`, `altura` e `emOrdem` têm o mesmo esquema. Como fizemos com as listas no @sec-alta-ordem, podemos escrever o esquema uma única vez. A função `foldTree` troca `Empty` por um valor inicial e `Node` por uma função de três argumentos: o valor do nó e os resultados das duas subárvores:
+
+```{.haskell .executavel programa="arvore" expressao="(somaTree exemplo, foldTree (\\_ a b -> 1 + max a b) 0 exemplo)"}
+foldTree :: (a -> b -> b -> b) -> b -> Tree a -> b
+foldTree _ s Empty        = s
+foldTree f s (Node x e d) = f x (foldTree f s e) (foldTree f s d)
+
+somaTree :: Tree Int -> Int
+somaTree t = foldTree (\x a b -> x + a + b) 0 t
+```
+
+A segunda parte da expressão sugerida calcula a altura. Com `foldTree`, o percurso em ordem é `foldTree (\x a b -> a ++ [x] ++ b) [] t`.
+
+A ideia vale para qualquer tipo recursivo: cada um tem a sua função de dobra, que troca os construtores por funções.
+
+## Árvores com muitos filhos
+
+Nem toda hierarquia é binária. Uma pasta pode conter qualquer quantidade de arquivos e de outras pastas. Nesse caso, o nó guarda uma **lista** de subárvores:
+
+```{.haskell .executavel programa="arquivos" expressao="espaco disco"}
+data Item = Arquivo String Int
+          | Pasta String [Item]
+  deriving Show
+
+disco :: Item
+disco = Pasta "aulas"
+  [ Arquivo "plano.txt" 10
+  , Pasta "haskell" [Arquivo "listas.hs" 5, Arquivo "arvores.hs" 7]
+  , Pasta "vazia" []
+  ]
+
+-- total ocupado
+espaco :: Item -> Int
+espaco (Arquivo _ n) = n
+espaco (Pasta _ is)  = sum (map espaco is)
+```
+
+A função `espaco` aplica a si mesma a cada item da lista, com `map`, e soma os resultados. A pasta vazia não precisa de tratamento especial, porque a soma da lista vazia é 0. Do mesmo modo, podemos obter os nomes de todos os arquivos:
+
+```{.haskell .executavel programa="arquivos" expressao="arquivos disco"}
+arquivos :: Item -> [String]
+arquivos (Arquivo nome _) = [nome]
+arquivos (Pasta _ is)     = concat (map arquivos is)
+```
+
+## Resumo
+
+- Uma árvore binária é vazia ou é um nó com um valor e duas subárvores. O tipo é recursivo, e as funções sobre ele também.
+- Os percursos em pré-ordem, em ordem e em pós-ordem diferem no momento em que a raiz é visitada.
+- Em uma árvore binária de busca, os valores menores ficam à esquerda, e os maiores, à direita. O percurso em ordem dá os valores ordenados.
+- Busca, inserção e remoção seguem um só caminho, e o seu custo depende da altura da árvore.
+- `mapTree` e `foldTree` são as versões de `map` e `foldr` para árvores.
+
+## Exercícios
+
+1. Desenhe a árvore construída por `deLista [6, 2, 9, 4, 7, 1]` e escreva os seus três percursos. Confira com `desenha` e com as funções do capítulo.
+2. Escreva as funções abaixo.
+   (a) `folhas :: Tree a -> Int`, com a quantidade de folhas
+   (b) `maiorElemento :: Tree a -> Maybe a`, para árvores de busca
+   (c) `espelho :: Tree a -> Tree a`, que troca a esquerda com a direita em todos os nós
+3. O que se obtém com o percurso em ordem do espelho de uma árvore de busca?
+4. Escreva `existe :: Eq a => a -> Tree a -> Bool`, que procura um valor em uma árvore binária **qualquer**. Compare com `pertence`: por que ela não pode ignorar uma das subárvores?
+5. Escreva `nivel :: Int -> Tree a -> [a]`, que devolve os valores do nível dado. A raiz está no nível 1.
+6. Com a função do exercício anterior, escreva `porNiveis :: Tree a -> [a]`, que visita a árvore nível por nível.
+7. Escreva `ehBusca :: Ord a => Tree a -> Bool`, que verifica se uma árvore é de busca. Cuidado: não basta comparar cada nó com os seus filhos. Dê um exemplo de árvore em que essa verificação falha.
+8. Use `foldTree` para escrever `tamanho`, `mapTree` e `espelho`.
+9. A função `emOrdem` usa `++`, que percorre o seu primeiro argumento. Escreva uma versão com acumulador, que não use `++`.
+10. Escreva `equilibrada :: [a] -> Tree a`, que recebe uma lista ordenada e constrói uma árvore de busca com a menor altura possível. Dica: o elemento do meio é a raiz.
+11. Mostre que duas listas com os mesmos elementos, em ordens diferentes, podem dar a mesma árvore com `deLista`. Dê um exemplo com três elementos.
+12. Use uma árvore de busca como agenda, com nós do tipo `(String, String)`, com nome e telefone. Escreva uma função que insere um contato, ou atualiza o telefone se o nome já existir, e outra que procura o telefone de uma pessoa e devolve um `Maybe String`.
+13. Prove, seguindo a estrutura da árvore, que `tamanho (espelho t)` é igual a `tamanho t` para toda árvore `t`. O caso base é a árvore vazia. No outro caso, suponha que a propriedade vale para as duas subárvores.
+14. Para o tipo `Item`, escreva uma função que devolve o nome do maior arquivo e outra que devolve o caminho completo de cada arquivo, como `"aulas/haskell/listas.hs"`.
+
+## Leituras complementares {.unnumbered}
+
+As árvores são apresentadas por @thompson-haskell junto com os tipos recursivos, com outras operações sobre árvores de busca. Em @learnyouahaskell, há um exemplo de árvore de busca que usa as classes de tipos para generalizar `mapTree`.

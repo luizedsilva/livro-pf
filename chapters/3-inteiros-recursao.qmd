@@ -1,0 +1,363 @@
+# Números Inteiros e Recursão {#sec-recursao}
+
+::: {.callout-note title="Objetivos do capítulo"}
+- Usar os tipos `Int` e `Integer` e as suas operações
+- Escrever aplicações de função em forma prefixa e infixa
+- Definir funções recursivas sobre números inteiros
+- Reconhecer e evitar cálculos repetidos em uma recursão
+:::
+
+<!-- Base: slides da Aula 2 (Números inteiros, Programas com inteiros, Exercícios). Corrigidos: valor máximo de Int, operador ==, resultados da segunda definição de sales. Novos em relação aos slides: divisão com negativos, padrões com literais, fatorial, o que faz uma recursão não terminar, mdc, conversão com fromIntegral, prova por indução e parte dos exercícios. -->
+
+Os programas dos capítulos anteriores fazem uma quantidade fixa de cálculos: `maxTres` sempre compara três números. Para somar as vendas de um período qualquer, seja de três dias ou de um ano, é preciso repetir um cálculo. As linguagens imperativas têm comandos como o `for` e o `while`. Em Haskell, a repetição é obtida com a **recursão**: uma função definida em termos dela mesma. Este capítulo apresenta os números inteiros e, com eles, as primeiras funções recursivas.
+
+## Os tipos `Int` e `Integer`
+
+Haskell tem dois tipos principais para os números inteiros:
+
+- `Int` usa uma quantidade fixa de memória e, por isso, tem um valor máximo e um mínimo;
+- `Integer` não tem limite: os números podem ter quantos algarismos a memória permitir.
+
+O maior valor de `Int` é dado por `maxBound`. Com o GHC em um computador de 64 bits, ele é 9.223.372.036.854.775.807, isto é, $2^{63} - 1$. Em sistemas de 32 bits, é 2.147.483.647, ou $2^{31} - 1$.
+
+```{.haskell .executavel expressao="maxBound :: Int"}
+-- Sem programa: basta digitar as expressões no interpretador.
+```
+
+::: {.content-visible when-format="html:js"}
+O interpretador desta página é de 32 bits. Use **Rodar no GHC** para ver o valor em um sistema de 64 bits.
+:::
+
+Um cálculo com `Int` que ultrapassa o limite não causa erro: ele dá um **resultado errado**, que pode até ser negativo. Compare `2 ^ 64 :: Int` com `2 ^ 64 :: Integer`. A anotação `:: Int`, no fim de uma expressão, indica o tipo em que ela deve ser calculada.
+
+As operações com `Int` costumam ser mais rápidas. Neste livro, usamos `Int` para contagens e valores pequenos e `Integer` quando o resultado pode ser muito grande, como no fatorial.
+
+## Operações com inteiros
+
+As operações aritméticas mais comuns são:
+
+| Operação | Significado | Exemplo | Valor |
+|---|---|---|---|
+| `+`, `-`, `*` | soma, subtração e multiplicação | `5 + 3 * 2` | `11` |
+| `^` | potência | `2 ^ 10` | `1024` |
+| `div` | quociente da divisão inteira | `div 22 5` | `4` |
+| `mod` | resto da divisão inteira | `mod 22 5` | `2` |
+| `abs` | valor absoluto | `abs (-3)` | `3` |
+| `max`, `min` | maior e menor de dois números | `max 3 8` | `8` |
+
+E as comparações, que resultam em um `Bool`, são `==` (igual), `/=` (diferente), `<`, `<=`, `>` e `>=`.
+
+O operador `/` faz a divisão com casas decimais e **não** pode ser usado com inteiros dos tipos `Int` e `Integer`. A expressão `10 / 3` é aceita, e dá aproximadamente 3,33, porque nela os números 10 e 3 são tratados como números de ponto flutuante, do tipo `Double`. Para dividir valores do tipo `Int`, use `div`.
+
+### Forma prefixa e forma infixa
+
+A função `mod` é escrita antes dos argumentos, na forma **prefixa**. Já o operador `+` fica entre eles, na forma **infixa**. Em Haskell, é possível passar de uma forma para a outra:
+
+- uma função de dois argumentos pode ser usada entre eles, se o seu nome for escrito entre **crases**: `` 12 `mod` 5 `` é o mesmo que `mod 12 5`;
+- um operador pode ser usado antes dos argumentos, se for escrito entre **parênteses**: `(+) 5 3` é o mesmo que `5 + 3`.
+
+```{.haskell .executavel expressao="12 `mod` 5"}
+-- Sem programa: basta digitar as expressões no interpretador.
+```
+
+Isso vale para qualquer função de dois argumentos, inclusive as que você definir. A escolha é uma questão de clareza: `` a `div` b `` lembra a notação da matemática.
+
+### Divisão com números negativos
+
+Quando um dos números é negativo, `div` arredonda o quociente **para baixo**. Assim, `div (-7) 2` é -4, e não -3. O resto `mod (-7) 2` é 1, porque $-7 = 2 \times (-4) + 1$. Para um divisor positivo, o resto é sempre positivo ou zero.
+
+Cuidado com os parênteses: `` -7 `mod` 2 `` é lido como `` -(7 `mod` 2) ``, e vale -1. Isso acontece porque a precedência do sinal de menos é menor que a de `mod`.
+
+## Um problema com vendas
+
+Uma loja numera os dias a partir de zero: 0, 1, 2 e assim por diante. A função `sales` recebe o número de um dia e devolve a quantidade de unidades vendidas naquele dia. Uma definição possível lista os valores com guardas:
+
+```{.haskell .executavel programa="vendas" expressao="sales 3"}
+sales :: Int -> Int
+sales x
+  | x == 0    = 12
+  | x == 1    = 20
+  | x == 2    = 18
+  | x == 3    = 25
+  | otherwise = 0
+```
+
+Nos dias sem registro, a venda é zero. A partir de `sales`, vamos responder a duas perguntas: qual é o total vendido até um certo dia? E qual foi a maior venda em um único dia?
+
+### O total de vendas
+
+A função `totalSales` deve devolver o total de vendas do dia 0 até o dia `n`. Para `n` igual a 2, seria:
+
+```
+totalSales 2 = sales 0 + sales 1 + sales 2
+```
+
+Não podemos escrever uma equação dessas para cada valor de `n`. Mas podemos observar que o total até o dia `n` é o total até o dia **anterior**, mais a venda do dia `n`:
+
+```
+totalSales n = (sales 0 + ... + sales (n - 1)) + sales n
+             =        totalSales (n - 1)       + sales n
+```
+
+A função aparece dos dois lados da igualdade. Isso não é um problema, porque, do lado direito, o argumento é menor. Falta dizer onde parar. O total até o dia 0 é a venda do dia 0:
+
+```{.haskell .executavel programa="vendas" expressao="totalSales 2"}
+totalSales :: Int -> Int
+totalSales n
+  | n == 0    = sales 0
+  | otherwise = totalSales (n - 1) + sales n
+```
+
+Uma função definida em termos dela mesma é uma função **recursiva**. O seu cálculo segue as mesmas regras do @sec-avaliacao:
+
+```
+totalSales 2
+   ?? 2 == 0     = False
+   ?? otherwise  = True
+= totalSales 1 + sales 2
+   ?? 1 == 0     = False
+   ?? otherwise  = True
+= (totalSales 0 + sales 1) + sales 2
+   ?? 0 == 0     = True
+= (sales 0 + sales 1) + sales 2
+= (12 + 20) + 18
+= 50
+```
+
+Note que `totalSales` não depende da forma como `sales` foi definida, apenas dos valores que ela devolve. Troque a definição de `sales`, no primeiro bloco, por esta outra e execute de novo:
+
+```haskell
+sales x = x `mod` 5 + (x + 10) `mod` 7
+```
+
+Agora `sales 0` é 3, `sales 1` é 5 e `sales 2` é 7, e o total até o dia 2 passa a ser 15. Depois, restaure o código original.
+
+## Como escrever uma função recursiva
+
+A definição de `totalSales` tem as duas partes que toda função recursiva precisa ter:
+
+- o **caso base**, em que o resultado é dado diretamente, sem recursão;
+- o **caso recursivo**, em que o resultado é obtido a partir da própria função aplicada a um argumento **mais próximo do caso base**.
+
+Para escrever uma função recursiva sobre os números naturais, faça duas perguntas:
+
+1. Qual é o resultado para 0?
+2. Se eu já soubesse o resultado para `n - 1`, como obteria o resultado para `n`?
+
+A segunda pergunta é a mais importante. Não tente acompanhar toda a sequência de chamadas: **suponha** que a função já funciona para o valor anterior e pense apenas no passo que falta.
+
+### Fatorial
+
+O fatorial de $n$ é o produto dos números de 1 a $n$. Por convenção, $0! = 1$, o que responde à primeira pergunta. Para a segunda, basta notar que $n! = n \times (n-1)!$:
+
+```{.haskell .executavel programa="fatorial" expressao="fatorial 30"}
+fatorial :: Integer -> Integer
+fatorial 0 = 1
+fatorial n = n * fatorial (n - 1)
+```
+
+Aqui usamos uma nova forma de separar os casos: **uma equação para cada um**. O argumento da primeira equação é o número 0, em vez de um nome. Ele é um **padrão**, que só casa com esse valor. As equações são testadas de cima para baixo, como as guardas, e a segunda é usada para todos os outros números. A definição é equivalente a esta, com guardas:
+
+```haskell
+fatorial n
+  | n == 0    = 1
+  | otherwise = n * fatorial (n - 1)
+```
+
+A ordem das equações importa. Se a segunda viesse primeiro, ela seria usada também para o 0, e o caso base nunca seria alcançado.
+
+O fatorial cresce muito depressa, e por isso escolhemos `Integer`. Com `Int` de 64 bits, os resultados já estariam errados a partir de $21!$, e com 32 bits, a partir de $13!$. Veja a diferença:
+
+```{.haskell .executavel programa="fatorial" expressao="fatorialInt 25"}
+fatorialInt :: Int -> Int
+fatorialInt 0 = 1
+fatorialInt n = n * fatorialInt (n - 1)
+```
+
+Compare com `fatorial 25`.
+
+### Quando a recursão não termina
+
+O que acontece com `totalSales (-1)`? O argumento não é 0, e a função chama `totalSales (-2)`, depois `totalSales (-3)`, e se afasta cada vez mais do caso base. O cálculo não termina ou esgota a memória.
+
+O mesmo ocorre se o caso base for esquecido, ou se a chamada recursiva não diminuir o argumento. Há duas formas de tratar os valores para os quais a função não foi pensada. Uma é dar um resultado que faça sentido: se o período não tem dias, o total é zero.
+
+```{.haskell .executavel programa="vendas" expressao="totalSeguro (-1)"}
+totalSeguro :: Int -> Int
+totalSeguro n
+  | n < 0     = 0
+  | otherwise = totalSeguro (n - 1) + sales n
+```
+
+Repare que a função ficou mais simples: o caso base passou a ser o período vazio, e o dia 0 é tratado como os outros. A segunda forma é interromper o cálculo com uma mensagem, usando a função `error`, do Prelude:
+
+```{.haskell .executavel programa="fatorial" expressao="fatorialSeguro (-1)"}
+fatorialSeguro :: Integer -> Integer
+fatorialSeguro n
+  | n < 0     = error "fatorial de numero negativo"
+  | n == 0    = 1
+  | otherwise = n * fatorialSeguro (n - 1)
+```
+
+## A maior venda
+
+Voltemos à loja. A função `maxSales` deve devolver a maior venda em um único dia, do dia 0 ao dia `n`. Façamos as duas perguntas:
+
+1. Para `n` igual a 0, só há um dia, e a maior venda é `sales 0`.
+2. Se já sabemos qual é a maior venda até o dia `n - 1`, basta compará-la com a venda do dia `n`: a maior das duas é o resultado.
+
+Uma primeira versão escreve a comparação em uma guarda:
+
+```{.haskell .executavel programa="vendas" expressao="maxSales 2"}
+maxSales :: Int -> Int
+maxSales n
+  | n == 0                         = sales 0
+  | maxSales (n - 1) >= sales n    = maxSales (n - 1)
+  | otherwise                      = sales n
+```
+
+A função está correta, mas o seu cálculo mostra um problema:
+
+```
+maxSales 2
+   ?? 2 == 0                       = False
+   ?? maxSales 1 >= sales 2
+         maxSales 1
+            ?? 1 == 0              = False
+            ?? maxSales 0 >= sales 1
+               12 >= 20            = False
+            ?? otherwise           = True
+         = sales 1 = 20
+      20 >= 18                     = True
+= maxSales 1
+   ... os mesmos passos, outra vez ...
+= 20
+```
+
+Quando a segunda guarda é verdadeira, `maxSales (n - 1)` é calculada **duas vezes**: uma na guarda e outra no resultado. E cada um desses cálculos pode, por sua vez, calcular duas vezes o valor anterior. A quantidade de trabalho pode dobrar a cada dia: para `n` igual a 20, são mais de 900 mil chamadas. A avaliação preguiçosa não resolve o problema, pois são duas expressões separadas no programa, e não um mesmo argumento usado duas vezes.
+
+### Evitando a repetição
+
+A solução é usar a função `maxi`, que recebe os dois valores já como argumentos:
+
+```{.haskell .executavel programa="vendas" expressao="maxSales2 20"}
+maxi :: Int -> Int -> Int
+maxi m n
+  | m >= n    = m
+  | otherwise = n
+
+maxSales2 :: Int -> Int
+maxSales2 n
+  | n == 0    = sales 0
+  | otherwise = maxi (maxSales2 (n - 1)) (sales n)
+```
+
+Agora há uma única chamada recursiva, e para `n` igual a 20 são feitas só 21 chamadas. Além de mais eficiente, esta versão é mais clara. Ela mostra os dois casos da recursão, `n == 0` e `n > 0`, e a sua última linha é quase uma tradução da ideia que tivemos. Compare o tempo de `maxSales 20` com o de `maxSales2 20`: a primeira demora alguns segundos, e a segunda responde quase na hora.
+
+Outra solução é dar um nome ao valor repetido com `where`, como vimos no @sec-avaliacao:
+
+```haskell
+maxSales n
+  | n == 0               = sales 0
+  | anterior >= sales n  = anterior
+  | otherwise            = sales n
+  where
+    anterior = maxSales (n - 1)
+```
+
+O valor de `anterior` é calculado no máximo uma vez, mesmo sendo usado em dois lugares. Ao escrever uma função recursiva, verifique sempre se a mesma chamada aparece mais de uma vez.
+
+## Outras formas de recursão
+
+Nem toda recursão diminui o argumento de 1 em 1. O **máximo divisor comum** de dois números pode ser calculado com o algoritmo de Euclides: o mdc de $a$ e 0 é $a$, e o mdc de $a$ e $b$ é igual ao mdc de $b$ e do resto da divisão de $a$ por $b$.
+
+```{.haskell .executavel expressao="mdc 48 36"}
+mdc :: Int -> Int -> Int
+mdc a 0 = a
+mdc a b = mdc b (a `mod` b)
+```
+
+O cálculo é curto:
+
+```
+mdc 48 36
+= mdc 36 12
+= mdc 12 0
+= 12
+```
+
+A recursão termina porque o segundo argumento diminui a cada chamada: o resto da divisão por $b$ é sempre menor que $b$. Diferentemente do fatorial, aqui não há nada a fazer com o resultado da chamada recursiva, que já é a resposta. O Prelude tem essa função pronta, com o nome `gcd`.
+
+## Médias e conversão de tipos
+
+A média das vendas é o total dividido pela quantidade de dias, e pode não ser um número inteiro. Como o operador `/` não aceita valores do tipo `Int`, é preciso convertê-los antes. É o que faz a função `fromIntegral`:
+
+```{.haskell .executavel programa="vendas" expressao="mediaVendas 3"}
+mediaVendas :: Int -> Double
+mediaVendas n = fromIntegral (totalSales n) / fromIntegral (n + 1)
+```
+
+São `n + 1` dias, porque a contagem começa no dia 0. Haskell nunca converte um tipo numérico em outro por conta própria: a conversão tem de ser escrita. Se `fromIntegral` for retirada, o programa não é aceito.
+
+## Recursão e indução
+
+No @sec-avaliacao, usamos equações para mostrar propriedades de um programa. Com funções recursivas, a técnica correspondente é a **indução matemática**. Considere a soma dos números de 0 a `n`:
+
+```{.haskell .executavel expressao="soma 100"}
+soma :: Int -> Int
+soma 0 = 0
+soma n = n + soma (n - 1)
+```
+
+Vamos mostrar que, para todo natural $n$, `soma n` é igual a $n(n+1)/2$.
+
+- **Caso base.** Para $n = 0$, `soma 0` é 0, e $0 \times 1 / 2 = 0$.
+- **Passo indutivo.** Para $n > 0$, suponha que a propriedade vale para $n - 1$, isto é, que `soma (n - 1)` é igual a $(n-1)n/2$. Pela segunda equação, `soma n` é $n + (n-1)n/2 = (2n + n^2 - n)/2 = n(n+1)/2$.
+
+A prova tem a mesma forma da função: o caso base corresponde à primeira equação, e o passo indutivo, à segunda. A suposição de que a propriedade vale para $n - 1$ é a mesma que fazemos ao escrever uma função recursiva.
+
+## Resumo
+
+- `Int` tem limites que dependem do sistema, e `Integer` não tem. Um `Int` que passa do limite dá um resultado errado, sem aviso.
+- `div` e `mod` fazem a divisão inteira. `/` é usado com números de ponto flutuante, e `fromIntegral` faz a conversão.
+- Crases transformam uma função em operador, e parênteses transformam um operador em função.
+- Uma função recursiva tem um caso base e um caso recursivo, que se aproxima do caso base.
+- Um cálculo repetido em uma recursão pode dobrar o trabalho a cada passo. Uma função auxiliar ou uma definição com `where` evita a repetição.
+
+## Exercícios
+
+Os exercícios 1 a 3 usam a função abaixo, que devolve o total de vendas de cada dia. Os dias são numerados de 1 a 7, e o resultado -1 indica um dia inválido.
+
+```{.haskell .executavel programa="semana" expressao="f 3"}
+type Dia = Int
+type Venda = Int
+
+f :: Dia -> Venda
+f 1 = 9
+f 2 = 7
+f 3 = 15
+f 4 = 14
+f 5 = 8
+f 6 = 0
+f 7 = 3
+f x = -1
+```
+
+1. Escreva uma função que devolve a quantidade total vendida do dia 1 até um dia dado. Qual é o caso base?
+2. Escreva uma função que devolve a média das vendas do dia 1 até um dia dado.
+3. Escreva uma função que devolve o **dia** em que houve a maior venda, do dia 1 até um dia dado. Cuidado para não repetir a chamada recursiva. O que a sua função devolve em caso de empate?
+4. Usando `sales`, escreva `diasSemVenda :: Int -> Int`, que devolve quantos dias, de 0 a `n`, não tiveram vendas.
+5. Escreva `potencia :: Integer -> Integer -> Integer`, que calcula $x^n$ para $n \geq 0$, usando apenas multiplicações. Calcule à mão `potencia 2 3`.
+6. Uma forma mais rápida de calcular a potência usa a igualdade $x^{2k} = (x^k)^2$. Escreva `potenciaRapida` com três casos: expoente zero, par e ímpar. Quantas multiplicações são feitas para $x^{16}$ em cada versão?
+7. A sequência de Fibonacci é definida por $F_0 = 0$, $F_1 = 1$ e $F_n = F_{n-1} + F_{n-2}$. Escreva `fib` a partir da definição e avalie `fib 10` e `fib 20`. Por que o cálculo fica tão lento quando `n` aumenta? Desenhe as chamadas feitas por `fib 5`.
+8. Escreva `somaDigitos :: Int -> Int`, que soma os algarismos de um número natural. Por exemplo, `somaDigitos 2026` deve dar 10. Dica: use `div` e `mod` com 10.
+9. Escreva `ehPrimo :: Int -> Bool`. Defina antes uma função auxiliar que verifica se um número tem algum divisor a partir de um valor dado.
+10. Diga o que acontece ao avaliar cada expressão, se a definição é `g n = if n == 0 then 0 else 2 + g (n - 2)`.
+    (a) `g 6`
+    (b) `g 5`
+    (c) `g (-2)`
+11. Prove por indução que `potencia 1 n` é igual a 1 para todo natural `n`, usando a sua definição do exercício 5.
+
+## Leituras complementares {.unnumbered}
+
+O problema das vendas é desenvolvido em @thompson-haskell, que também trata da recursão e da indução com mais detalhes. Este capítulo também tem como base o material de @vladimir-tipos.

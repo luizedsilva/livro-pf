@@ -1,0 +1,310 @@
+# Avaliação de Expressões {#sec-avaliacao}
+
+::: {.callout-note title="Objetivos do capítulo"}
+- Calcular à mão o valor de uma expressão, substituindo chamadas por definições
+- Acompanhar a avaliação de funções com guardas
+- Entender por que a ordem de avaliação não muda o resultado, mas pode mudar o trabalho feito
+- Usar definições locais para dar nome a cálculos intermediários
+:::
+
+<!-- Base: slides da Aula 1, "Como cálculos são efetuados em Haskell?". Novos em relação aos slides: precedência de operadores, avaliação preguiçosa, where, raciocínio com equações e exercícios. O slide "a ordem de avaliação NÃO importa" foi mantido com a ressalva dos cálculos que não terminam. -->
+
+No @sec-introducao, vimos que executar um programa funcional é calcular o valor de uma expressão. Neste capítulo, vamos ver como esse cálculo é feito. Saber fazê-lo à mão, com lápis e papel, é uma das habilidades mais úteis para quem aprende Haskell: ela ajuda a entender o que uma função faz, a encontrar erros e, mais adiante, a compreender a recursão.
+
+Os exemplos usam estas funções, já conhecidas:
+
+```{.haskell .executavel programa="calculo" expressao="allEqual 2 3 3"}
+answer :: Int
+answer = 42
+
+square :: Int -> Int
+square x = x * x
+
+allEqual :: Int -> Int -> Int -> Bool
+allEqual m n p = (m == n) && (n == p)
+
+maxi :: Int -> Int -> Int
+maxi m n
+  | m >= n    = m
+  | otherwise = n
+```
+
+## Cálculo por substituição
+
+Uma equação como `square x = x * x` diz que os dois lados são iguais, qualquer que seja `x`. Por isso, sempre que aparecer `square` aplicada a um argumento, podemos trocar a chamada pelo lado direito da equação, com o argumento no lugar de `x`:
+
+```
+square 5
+= 5 * 5
+= 25
+```
+
+Cada linha é igual à anterior, e o cálculo termina quando não há mais nada a substituir. O que sobra é o **valor** da expressão. Com mais de um argumento, cada um substitui o nome que está na mesma posição. Em `allEqual 2 3 3`, `m` é trocado por 2, `n` por 3 e `p` por 3:
+
+```
+allEqual 2 3 3
+= (2 == 3) && (3 == 3)
+= False && True
+= False
+```
+
+E em `allEqual 5 5 5`:
+
+```
+allEqual 5 5 5
+= (5 == 5) && (5 == 5)
+= True && True
+= True
+```
+
+O cálculo pode envolver mais de uma função. Nesse caso, há várias substituições a fazer. Um nome sem argumentos, como `answer`, também é trocado pela sua definição:
+
+```
+allEqual (square 3) answer (square 2)
+= (square 3 == answer) && (answer == square 2)
+= ((3 * 3) == 42) && (42 == (2 * 2))
+= (9 == 42) && (42 == 4)
+= False && False
+= False
+```
+
+Observe a primeira substituição: os argumentos entram na equação **como estão**, sem que o seu valor tenha sido calculado antes. Ao substituir um argumento que é uma expressão, mantenha os parênteses. Sem eles, `square (2 + 1)` viraria `2 + 1 * 2 + 1`, que vale 5, e não `(2 + 1) * (2 + 1)`, que vale 9.
+
+## Precedência de operadores
+
+Para calcular uma expressão, é preciso saber quais operações agrupam primeiro. Cada operador tem uma **precedência**, de 0 a 9. Os de precedência maior são agrupados antes:
+
+| Precedência | Operadores | Associação |
+|---|---|---|
+| 10 | aplicação de função, como `f x` | à esquerda |
+| 8 | `^` | à direita |
+| 7 | `*`, `/`, `div` e `mod` entre crases | à esquerda |
+| 6 | `+`, `-` | à esquerda |
+| 5 | `:`, `++` | à direita |
+| 4 | `==`, `/=`, `<`, `<=`, `>`, `>=` | nenhuma |
+| 3 | `&&` | à direita |
+| 2 | `||` | à direita |
+
+A aplicação de função não é um operador, mas aparece na tabela para lembrar que ela vem antes de todos eles. Assim, a expressão `square 2 + 1 == 5 && True` é lida como `(((square 2) + 1) == 5) && True`.
+
+A **associação** decide o que fazer com operadores de mesma precedência. A subtração associa à esquerda, e por isso `10 - 4 - 3` é `(10 - 4) - 3`. A potência associa à direita, e `2 ^ 3 ^ 2` é `2 ^ (3 ^ 2)`:
+
+```{.haskell .executavel expressao="2 ^ 3 ^ 2"}
+-- Sem programa: basta digitar as expressões no interpretador.
+```
+
+Compare com `(2 ^ 3) ^ 2`. Os operadores de comparação não se associam: `1 < 2 < 3` é um erro, e é preciso escrever `1 < 2 && 2 < 3`.
+
+Graças às precedências, os parênteses de `(m == n) && (n == p)` poderiam ser retirados. Mantê-los não está errado: parênteses a mais são inofensivos quando facilitam a leitura.
+
+## Avaliação de guardas
+
+Quando a definição tem guardas, é preciso descobrir qual cláusula usar. As guardas são avaliadas de cima para baixo, até que uma delas seja verdadeira. Só então a chamada é trocada pelo resultado daquela cláusula. Vamos marcar com `??` as linhas em que uma guarda é avaliada:
+
+```
+maxi 3 1
+   ?? 3 >= 1     = True
+= 3
+```
+
+Aqui, a primeira guarda é verdadeira, e a segunda nem é examinada. Já em `maxi 3 4`:
+
+```
+maxi 3 4
+   ?? 3 >= 4     = False
+   ?? otherwise  = True
+= 4
+```
+
+As linhas com `??` são cálculos auxiliares. Elas não fazem parte da sequência de igualdades: servem para justificar o passo seguinte.
+
+O exemplo a seguir reúne tudo o que vimos até aqui:
+
+```
+allEqual (maxi 1 5) 5 (maxi 4 2)
+= (maxi 1 5 == 5) && (5 == maxi 4 2)
+   ?? 1 >= 5     = False
+   ?? otherwise  = True
+= (5 == 5) && (5 == maxi 4 2)
+   ?? 4 >= 2     = True
+= (5 == 5) && (5 == 4)
+= True && False
+= False
+```
+
+Confira o resultado e, em seguida, refaça o cálculo à mão com `allEqual (maxi 1 5) 5 (maxi 5 2)`:
+
+```{.haskell .executavel programa="calculo" expressao="allEqual (maxi 1 5) 5 (maxi 4 2)"}
+-- Este bloco usa as definições do início do capítulo.
+```
+
+## A ordem de avaliação
+
+No último exemplo, calculamos `maxi 1 5` antes de `maxi 4 2`. E se fosse o contrário?
+
+```
+(maxi 1 5 == 5) && (5 == maxi 4 2)
+= (maxi 1 5 == 5) && (5 == 4)
+= (maxi 1 5 == 5) && False
+= (5 == 5) && False
+= True && False
+= False
+```
+
+O resultado é o mesmo. Em uma expressão com várias partes a calcular, **a ordem escolhida não altera o valor obtido**. Isso só é possível porque as funções são puras: calcular uma parte não interfere nas outras. Em uma linguagem imperativa, a situação é diferente. Se `f` e `g` alteram uma mesma variável, `f(1) + g(2)` pode dar resultados diferentes conforme a função chamada primeiro.
+
+Há, porém, uma ressalva. A ordem não muda o valor, mas pode mudar a **quantidade de trabalho** e até decidir **se o cálculo termina**.
+
+### Dois caminhos para o mesmo valor
+
+Considere `square (2 + 3)`. Podemos calcular primeiro o argumento:
+
+```
+square (2 + 3)
+= square 5
+= 5 * 5
+= 25
+```
+
+ou primeiro substituir a chamada:
+
+```
+square (2 + 3)
+= (2 + 3) * (2 + 3)
+= 5 * (2 + 3)
+= 5 * 5
+= 25
+```
+
+O segundo caminho parece pior, porque soma `2 + 3` duas vezes. Em outras situações, ele é melhor. A função `primeiro` ignora o segundo argumento:
+
+```{.haskell .executavel programa="calculo" expressao="primeiro 5 (square 1000)"}
+primeiro :: Int -> Int -> Int
+primeiro x y = x
+```
+
+Calculando antes os argumentos, `square 1000` seria avaliado à toa. Substituindo antes, `primeiro 5 (square 1000)` se torna `5` em um único passo.
+
+### Avaliação preguiçosa
+
+Haskell usa o segundo caminho, com uma melhoria. Os argumentos só são calculados **quando o seu valor é necessário**, e cada um é calculado **no máximo uma vez**. Em `square (2 + 3)`, as duas cópias de `2 + 3` são, na verdade, a mesma expressão compartilhada: quando a primeira é calculada, a segunda já está pronta. Essa estratégia se chama **avaliação preguiçosa** (*lazy evaluation*).
+
+A maioria das outras linguagens calcula os argumentos antes de chamar a função. A diferença aparece quando o cálculo de um argumento causa um erro. A divisão por zero não tem resultado, e `div 1 0` interrompe a execução. Mas a expressão abaixo funciona, porque o segundo argumento nunca é usado:
+
+```{.haskell .executavel programa="calculo" expressao="primeiro 5 (div 1 0)"}
+-- Compare com a expressão: div 1 0
+```
+
+O mesmo vale para um cálculo que não termina. A definição abaixo é aceita, mas avaliar `semFim 0` leva a uma sequência infinita de substituições: `semFim 1`, `semFim 2`, `semFim 3`, e assim por diante.
+
+```{.haskell .executavel programa="calculo" expressao="primeiro 5 (semFim 0)"}
+semFim :: Int -> Int
+semFim x = semFim (x + 1)
+```
+
+A expressão sugerida dá o resultado 5. Se o argumento fosse calculado antes, ela nunca terminaria. Podemos agora dizer com precisão o que a ordem de avaliação muda: se dois caminhos chegam a um valor, ele é o mesmo, mas alguns caminhos podem não chegar a valor nenhum. A avaliação preguiçosa chega ao valor sempre que algum caminho chega.
+
+### Os operadores lógicos
+
+O operador `&&` também é preguiçoso. Se o lado esquerdo é `False`, o resultado é `False`, qualquer que seja o lado direito, e este não é calculado. O cálculo de `allEqual 2 3 3` é feito, na verdade, em menos passos do que os que escrevemos:
+
+```
+allEqual 2 3 3
+= (2 == 3) && (3 == 3)
+= False && (3 == 3)
+= False
+```
+
+O operador `||`, o "ou" lógico, funciona de modo parecido: se o lado esquerdo é `True`, o direito não é calculado. Isso permite usar uma condição para proteger outra. A função abaixo verifica se `a` é divisível por `b`, sem causar erro quando `b` é zero:
+
+```{.haskell .executavel programa="calculo" expressao="divisivel 10 0"}
+divisivel :: Int -> Int -> Bool
+divisivel a b = b /= 0 && mod a b == 0
+```
+
+Com `b` igual a zero, `b /= 0` é `False`, e `mod a b` não chega a ser avaliado. Se as duas condições fossem trocadas de lugar, `divisivel 10 0` terminaria com um erro. Nesse caso, a ordem em que o programa é **escrito** faz diferença.
+
+## Definições locais
+
+Às vezes, um mesmo cálculo é usado em vários pontos de uma definição. Uma equação do segundo grau, $ax^2 + bx + c = 0$, tem duas, uma ou nenhuma raiz real, conforme o sinal de $b^2 - 4ac$. Em vez de repetir essa expressão em cada guarda, damos um nome a ela com `where`:
+
+```{.haskell .executavel programa="calculo" expressao="numRaizes 1 (-5) 6"}
+numRaizes :: Int -> Int -> Int -> Int
+numRaizes a b c
+  | delta > 0  = 2
+  | delta == 0 = 1
+  | otherwise  = 0
+  where
+    delta = b * b - 4 * a * c
+```
+
+O nome `delta` é uma **definição local**: ele só existe dentro de `numRaizes`, pode usar os argumentos `a`, `b` e `c` e vale para todas as guardas. Pode haver várias definições depois do `where`, uma em cada linha, todas com o mesmo recuo.
+
+Nos cálculos à mão, a definição local entra como mais um cálculo auxiliar, que é feito uma única vez:
+
+```
+numRaizes 1 (-5) 6
+   delta = (-5) * (-5) - 4 * 1 * 6 = 25 - 24 = 1
+   ?? 1 > 0      = True
+= 2
+```
+
+Como as demais expressões, uma definição local só é calculada se for necessária.
+
+## Raciocinar com equações
+
+Se as definições são igualdades, podemos usá-las para mostrar propriedades de um programa, como em uma demonstração de matemática. O cálculo é o mesmo, mas com nomes no lugar dos números. Por exemplo, `allEqual x x x` é sempre verdadeiro, qualquer que seja o inteiro `x`:
+
+```
+allEqual x x x
+= (x == x) && (x == x)
+= True && True
+= True
+```
+
+E elevar um número ao quadrado duas vezes é multiplicá-lo por si mesmo quatro vezes:
+
+```
+square (square x)
+= square x * square x
+= (x * x) * (x * x)
+```
+
+Um teste verifica alguns casos. Um raciocínio como esse vale para **todos** os casos. Essa é uma das vantagens da programação funcional, e voltaremos a ela ao estudar a recursão.
+
+## Resumo
+
+- Uma expressão é avaliada trocando-se cada chamada pelo lado direito da sua definição, com os argumentos no lugar dos nomes.
+- A aplicação de função agrupa antes de qualquer operador, e cada operador tem uma precedência e uma associação.
+- As guardas são avaliadas de cima para baixo, e a primeira verdadeira decide o resultado.
+- Todos os caminhos que chegam a um valor chegam ao mesmo valor.
+- Na avaliação preguiçosa, uma expressão só é calculada quando necessário, e no máximo uma vez.
+- `where` dá nome a cálculos usados em uma definição.
+
+## Exercícios
+
+1. Calcule à mão, escrevendo todos os passos, e confira no interpretador.
+   (a) `square (square 2)`
+   (b) `maxi (square 3) (square 2 + 6)`
+   (c) `allEqual (square 2) 4 (maxi 4 1)`
+   (d) `maxi (maxi 2 7) (maxi 9 3)`
+2. Coloque todos os parênteses, de acordo com a tabela de precedências, e dê o valor de cada expressão.
+   (a) `2 + 3 * 4 ^ 2`
+   (b) `20 - 5 - 3 * 2`
+   (c) `square 3 - 1 == 8 || False`
+   (d) `maxi 2 3 * 2`
+3. Calcule `square (maxi 2 3)` de duas formas: avaliando primeiro o argumento e substituindo primeiro a chamada de `square`. Quantas vezes `maxi 2 3` é calculado em cada uma? E em Haskell?
+4. Sem usar o computador, diga quais expressões têm valor e quais terminam em erro.
+   (a) `primeiro (div 6 2) (div 6 0)`
+   (b) `primeiro (div 6 0) (div 6 2)`
+   (c) `True || div 1 0 == 1`
+   (d) `div 1 0 == 1 || True`
+   (e) `allEqual 1 2 (div 1 0)`
+5. Troque a ordem das condições em `divisivel` e avalie `divisivel 10 0`. Explique o resultado, escrevendo os passos do cálculo nas duas versões.
+6. Escreva `tipoTriangulo :: Int -> Int -> Int -> String`, que recebe os três lados de um triângulo e devolve `"equilatero"`, `"isosceles"` ou `"escaleno"`. Depois, acrescente uma guarda para o caso em que os lados não formam um triângulo. Em que posição ela deve ficar?
+7. Escreva `diferencaQuadrados :: Int -> Int -> Int`, que calcula o quadrado do maior de dois números menos o quadrado do menor, usando `where` para dar nome ao maior e ao menor.
+8. Considere `misterio x y = maxi x y + minimo x y`, em que `minimo` é a função que devolve o menor de dois números. Calcule `misterio 3 8` e `misterio 8 3`. Encontre uma definição mais simples para `misterio` e justifique, com equações, que ela está correta. Dica: examine separadamente os casos `x >= y` e `x < y`.
+
+## Leituras complementares {.unnumbered}
+
+O cálculo passo a passo é usado ao longo de todo o livro de @thompson-haskell, que inspira a notação deste capítulo. Este capítulo também tem como base o material de @vladimir-introducao.

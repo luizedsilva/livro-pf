@@ -1,0 +1,69 @@
+project:
+  type: book
+  resources:
+    - haskell/mhs          # motor Haskell, carregado pelos blocos executáveis
+
+lang: pt-BR
+date-format: "YYYY"
+
+crossref:
+  appendix-title: "Apêndice"
+
+number-depth: 2
+
+filters:
+  - haskell.lua
+
+# Botão "Rodar no GHC": servidor e versão do compilador.
+haskell-playground: "https://play.haskell.org"
+haskell-ghc: "9.8.4"
+
+syntax-highlighting: github
+
+book:
+  title: "Programação Funcional com Haskell"
+  subtitle: "Uma abordagem interativa"
+  # Preencher quando o repositório existir:
+  # site-url:
+  # repo-url:
+  # repo-actions: [source, issue]
+  author:
+    - "Eliseu César Miguel"
+    - "Luiz Eduardo da Silva"
+  date: today
+  chapters:
+    - index.qmd
+    - part: "Fundamentos"
+      chapters:
+        - chapters/1-introducao.qmd
+        - chapters/2-avaliacao.qmd
+        - chapters/3-inteiros-recursao.qmd
+        - chapters/4-bool-char.qmd
+    - part: "Listas e Abstração"
+      chapters:
+        - chapters/5-listas.qmd
+        - chapters/6-alta-ordem.qmd
+        - chapters/7-lambda.qmd
+    - part: "Tipos de Dados"
+      chapters:
+        - chapters/8-classes.qmd
+        - chapters/9-tipos-algebricos.qmd
+        - chapters/10-arvores.qmd
+    - chapters/referencias.qmd
+  appendices:
+    - chapters/a-ambiente.qmd
+    - chapters/b-referencia-rapida.qmd
+
+bibliography: chapters/referencias.bib
+csl: abnt.csl
+
+format:
+  html:
+    theme:
+      - cosmo
+    css: styles.css
+
+  pdf:
+    documentclass: book
+    geometry: "paperwidth=17cm,paperheight=24cm,margin=2cm"
+    include-in-header: include-in-header.tex

@@ -1,0 +1,366 @@
+# Funções de Alta Ordem {#sec-alta-ordem}
+
+::: {.callout-note title="Objetivos do capítulo"}
+- Passar funções como argumentos e devolvê-las como resultados
+- Usar aplicação parcial e seções para criar funções
+- Transformar, selecionar e resumir listas com `map`, `filter`, `foldr` e `foldl`
+- Combinar funções com o operador de composição
+:::
+
+<!-- Base: slides da Aula 5. Corrigidos: nome fold1 na definição de fold e a ordem de processamento de foldr. Novos em relação aos slides: aplicaDuasVezes, aplicação parcial e seções, comparação entre foldr e foldl com a subtração, listas infinitas, composição, outras funções do Prelude e parte dos exercícios. As expressões lambda ficam para o capítulo 7. -->
+
+As funções recursivas do @sec-listas são muito parecidas entre si. Várias delas percorrem a lista fazendo a mesma coisa com cada elemento, e só muda **o que** é feito. Neste capítulo, vamos separar as duas partes: o percurso da lista é escrito uma única vez, e a operação feita com cada elemento é passada como **argumento**. Para isso, uma função precisa receber outra função.
+
+Uma função que recebe funções como argumentos, ou que devolve uma função como resultado, é chamada de **função de alta ordem**. Em Haskell, elas não exigem nenhum recurso especial, porque funções são valores como os outros.
+
+## Funções como argumentos
+
+A função abaixo recebe uma função `f` e um valor `x`, e aplica `f` duas vezes:
+
+```{.haskell .executavel programa="ordem" expressao="aplicaDuasVezes square 3"}
+square :: Int -> Int
+square x = x * x
+
+aplicaDuasVezes :: (Int -> Int) -> Int -> Int
+aplicaDuasVezes f x = f (f x)
+```
+
+Observe o tipo. O primeiro argumento é do tipo `(Int -> Int)`, isto é, uma função que recebe um `Int` e devolve um `Int`. Os parênteses são obrigatórios. Sem eles, `Int -> Int -> Int -> Int` seria o tipo de uma função com três argumentos inteiros.
+
+O cálculo é feito por substituição, como sempre, com `square` no lugar de `f`:
+
+```
+aplicaDuasVezes square 3
+= square (square 3)
+= square 9
+= 81
+```
+
+Escrevemos `square`, sem argumentos, porque queremos passar **a própria função**, e não o resultado de aplicá-la.
+
+## A função `map` {#sec-map}
+
+Compare duas funções sobre listas. A primeira, que já conhecemos, dobra cada elemento. A segunda diz quais elementos são pares, usando a função `even`, do Prelude:
+
+```haskell
+double :: [Int] -> [Int]
+double []     = []
+double (x:xs) = (2 * x) : double xs
+
+saoPares :: [Int] -> [Bool]
+saoPares []     = []
+saoPares (x:xs) = even x : saoPares xs
+```
+
+O esquema é o mesmo: aplicar algo a cada elemento e formar uma lista com os resultados. Transformando em argumento a parte que muda, obtemos uma função que serve para todos os casos:
+
+```{.haskell .executavel programa="ordem" expressao="mapa even [1, 2, 3]"}
+mapa :: (a -> b) -> [a] -> [b]
+mapa f []     = []
+mapa f (x:xs) = f x : mapa f xs
+```
+
+O tipo diz muito sobre a função. Ela recebe uma função que transforma um valor do tipo `a` em um valor do tipo `b`, recebe uma lista de elementos do tipo `a` e devolve uma lista de elementos do tipo `b`. Os dois tipos podem ser diferentes, como na expressão sugerida, em que uma lista de números dá origem a uma lista de valores lógicos.
+
+O Prelude já tem essa função, com o nome **`map`**. Alguns exemplos:
+
+```haskell
+map square [1, 2, 3]            -- [1,4,9]
+map even [1, 2, 3]              -- [False,True,False]
+map reverse ["ola", "amor"]     -- ["alo","roma"]
+```
+
+O resultado de `map` tem sempre o mesmo comprimento da lista original, com os elementos na mesma ordem.
+
+## Aplicação parcial e seções
+
+Para dobrar os elementos de uma lista com `map`, precisamos de uma função que dobre um número. Poderíamos defini-la, mas há uma forma mais curta.
+
+### Aplicação parcial
+
+Em Haskell, uma função de dois argumentos pode ser aplicada a **apenas um**. O resultado é uma nova função, que espera o argumento que falta:
+
+```{.haskell .executavel programa="ordem" expressao="somaDez 5"}
+soma :: Int -> Int -> Int
+soma x y = x + y
+
+somaDez :: Int -> Int
+somaDez = soma 10
+```
+
+Dar menos argumentos que o necessário chama-se **aplicação parcial**. A função `somaDez` é `soma` com o primeiro argumento já fixado em 10. A sua definição não menciona o outro argumento: ela diz que `somaDez` **é** a função `soma 10`.
+
+Isso explica por que o tipo de uma função de dois argumentos é escrito com duas setas. A seta associa à direita, e `Int -> Int -> Int` significa `Int -> (Int -> Int)`: `soma` recebe um inteiro e devolve uma função de inteiro em inteiro. A chamada `soma 10 5` é, na verdade, `(soma 10) 5`. Dizemos que essas funções estão na forma *curried*, em homenagem, mais uma vez, a Haskell Curry.
+
+A aplicação parcial combina bem com `map`. Para somar 10 a todos os elementos, escreva `map (soma 10) [1, 2, 3]`.
+
+### Seções
+
+Com operadores, a aplicação parcial é escrita entre parênteses e se chama **seção**. O argumento que falta pode ser o da direita ou o da esquerda:
+
+| Seção | Função | Exemplo | Valor |
+|---|---|---|---|
+| `(+1)` | soma 1 | `(+1) 5` | `6` |
+| `(*2)` | dobra | `(*2) 5` | `10` |
+| `(>3)` | é maior que 3? | `(>3) 5` | `True` |
+| `(3>)` | 3 é maior que o argumento? | `(3>) 5` | `False` |
+| `(2^)` | potência de 2 | `(2^) 5` | `32` |
+| `(^2)` | quadrado | `(^2) 5` | `25` |
+
+Também é possível usar crases: `` (`div` 2) `` divide por 2. Há uma exceção. A expressão `(-1)` não é uma seção, e sim o número -1. Para subtrair 1, use `(subtract 1)`.
+
+Agora podemos escrever `double` sem recursão e sem função auxiliar:
+
+```{.haskell .executavel programa="ordem" expressao="double [5, 3]"}
+double :: [Int] -> [Int]
+double xs = map (*2) xs
+```
+
+## A função `filter`
+
+Outro esquema comum é percorrer uma lista escolhendo alguns elementos. A função **`filter`** recebe um **predicado**, isto é, uma função que devolve um `Bool`, e devolve a lista dos elementos para os quais o predicado é verdadeiro. A definição, aqui com o nome `seleciona`, é:
+
+```{.haskell .executavel programa="ordem" expressao="seleciona (>3) [1, 5, 2, 8]"}
+seleciona :: (a -> Bool) -> [a] -> [a]
+seleciona p [] = []
+seleciona p (x:xs)
+  | p x       = x : seleciona p xs
+  | otherwise = seleciona p xs
+```
+
+Com a função do Prelude:
+
+```haskell
+filter even [1, 2, 3, 4, 5]     -- [2,4]
+filter (>3) [1, 5, 2, 8]        -- [5,8]
+filter (<3) [1, 5, 2, 8]        -- [1,2]
+```
+
+Diferentemente de `map`, `filter` não modifica os elementos, e o tipo da lista não muda. O resultado pode ser mais curto que a lista original, ou até vazio.
+
+### Combinando `map` e `filter`
+
+O resultado de uma função pode ser a entrada da outra. No @sec-listas, a função `maiores` percorria uma lista de pares para devolver os nomes das pessoas com 18 anos ou mais. São duas tarefas, **selecionar** e **transformar**, e agora cada uma tem a sua função:
+
+```{.haskell .executavel programa="turma" expressao="maiores turma"}
+type Pessoa = (String, Int)
+
+turma :: [Pessoa]
+turma = [("Ana", 21), ("Bruno", 17), ("Carla", 19)]
+
+adulto :: Pessoa -> Bool
+adulto (_, idade) = idade >= 18
+
+maiores :: [Pessoa] -> [String]
+maiores ps = map fst (filter adulto ps)
+```
+
+A definição é lida de dentro para fora: seleciona os adultos e, de cada um, toma o primeiro componente, que é o nome.
+
+Também podemos cumprir uma promessa do @sec-bool-char. Lá, a função `cifra` trabalhava com um único caractere. Com `map` e aplicação parcial, cifrar um texto inteiro exige só mais uma linha:
+
+```{.haskell .executavel expressao="cifraTexto 3 \"haskell\""}
+import Data.Char
+
+cifra :: Int -> Char -> Char
+cifra n c
+  | c >= 'a' && c <= 'z' = chr (ord 'a' + (posicao + n) `mod` 26)
+  | otherwise            = c
+  where
+    posicao = ord c - ord 'a'
+
+cifraTexto :: Int -> String -> String
+cifraTexto n texto = map (cifra n) texto
+```
+
+Para decifrar, use `cifraTexto (-3) "kdvnhoo"`.
+
+## Dobrando listas: `foldr`
+
+As funções `map` e `filter` devolvem listas. Outras funções **resumem** uma lista em um único valor, como a soma ou o produto dos elementos:
+
+```haskell
+sumList []     = 0                  produto []     = 1
+sumList (x:xs) = x + sumList xs     produto (x:xs) = x * produto xs
+```
+
+Duas coisas mudam: a **operação** que combina a cabeça com o resultado da cauda e o **valor inicial**, usado para a lista vazia. Passando as duas como argumentos, chegamos a uma função que "dobra" a lista até restar um só valor. Em inglês, dobrar é *fold*:
+
+```{.haskell .executavel programa="dobra" expressao="fold (+) 0 [1, 2, 3]"}
+fold :: (t -> u -> u) -> u -> [t] -> u
+fold f s []     = s
+fold f s (x:xs) = f x (fold f s xs)
+```
+
+O operador `+` é passado entre parênteses, na forma de função. O cálculo mostra o que acontece:
+
+```
+fold (+) 0 [1, 2, 3]
+= 1 + fold (+) 0 [2, 3]
+= 1 + (2 + fold (+) 0 [3])
+= 1 + (2 + (3 + fold (+) 0 []))
+= 1 + (2 + (3 + 0))
+= 6
+```
+
+Compare o penúltimo passo com a lista original, escrita com o operador `:`, que é `1 : (2 : (3 : []))`. A função `fold` **troca cada `:` pela operação e `[]` pelo valor inicial**. Essa imagem é a melhor forma de prever o resultado.
+
+No Prelude, a função se chama **`foldr`** (*fold right*), porque os parênteses se agrupam à direita. Muitas funções conhecidas podem ser definidas com ela:
+
+```{.haskell .executavel programa="dobra" expressao="todos even [2, 4, 5]"}
+soma :: [Int] -> Int
+soma xs = foldr (+) 0 xs
+
+produto :: [Int] -> Int
+produto xs = foldr (*) 1 xs
+
+-- todos os elementos satisfazem p?
+todos :: (a -> Bool) -> [a] -> Bool
+todos p xs = foldr (&&) True (map p xs)
+```
+
+O valor inicial é, em geral, o que não altera a operação: 0 para a soma, 1 para o produto e `True` para o "e". Ele é também o resultado para a lista vazia.
+
+A operação não precisa ser um operador. Pode ser qualquer função que receba um elemento e o resultado do restante da lista. Para contar os elementos, o elemento é ignorado:
+
+```{.haskell .executavel programa="dobra" expressao="comprimento \"haskell\""}
+comprimento :: [a] -> Int
+comprimento xs = foldr conta 0 xs
+  where
+    conta _ n = n + 1
+```
+
+## Da esquerda para a direita: `foldl`
+
+A função **`foldl`** (*fold left*) também resume uma lista, mas agrupa os parênteses à **esquerda**. Ela usa um **acumulador**, como a segunda versão da inversão no @sec-listas. O acumulador começa com o valor inicial e é atualizado a cada elemento:
+
+```{.haskell .executavel programa="dobra" expressao="dobraEsq (+) 0 [1, 2, 3]"}
+dobraEsq :: (u -> t -> u) -> u -> [t] -> u
+dobraEsq f s []     = s
+dobraEsq f s (x:xs) = dobraEsq f (f s x) xs
+```
+
+Usando a função do Prelude, o cálculo é:
+
+```
+foldl (+) 0 [1, 2, 3]
+= foldl (+) (0 + 1) [2, 3]
+= foldl (+) ((0 + 1) + 2) [3]
+= foldl (+) (((0 + 1) + 2) + 3) []
+= ((0 + 1) + 2) + 3
+= 6
+```
+
+Note a diferença nos tipos. Em `foldr`, a função de combinação recebe o elemento e depois o resultado parcial. Em `foldl`, recebe o acumulador e depois o elemento.
+
+### Qual das duas usar?
+
+Quando a operação é associativa, como a soma, e o valor inicial é neutro, as duas dão o mesmo resultado. Com a subtração, que não é associativa, a posição dos parênteses faz diferença:
+
+```
+foldr (-) 0 [1, 2, 3]  =  1 - (2 - (3 - 0))  =  2
+foldl (-) 0 [1, 2, 3]  =  ((0 - 1) - 2) - 3  =  -6
+```
+
+```{.haskell .executavel expressao="(foldr (-) 0 [1, 2, 3], foldl (-) 0 [1, 2, 3])"}
+-- Sem programa: basta digitar as expressões no interpretador.
+```
+
+É comum ouvir que `foldr` "processa a lista da direita para a esquerda". A frase descreve os parênteses, mas pode enganar: o cálculo **começa pela cabeça da lista**, e o restante só é avaliado se a operação precisar dele. Um exemplo é a função `todos`, que para no primeiro elemento que não satisfaz o predicado, porque `&&` não avalia o lado direito quando o esquerdo é `False`.
+
+Isso funciona até com uma lista infinita. Em Haskell, `[1..]` é a lista de todos os números a partir de 1, e a avaliação preguiçosa calcula só a parte que for usada:
+
+```{.haskell .executavel programa="dobra" expressao="todos (<10) [1..]"}
+-- Este bloco usa a função todos, definida acima.
+```
+
+O resultado é `False`, obtido ao chegar ao número 10. Com `foldl`, o cálculo não terminaria, pois é preciso chegar ao fim da lista para obter qualquer resultado.
+
+Como orientação geral:
+
+- use `foldr` quando o resultado é uma lista, ou quando o cálculo pode parar antes do fim;
+- use `foldl` quando a ideia natural é a de um acumulador, atualizado a cada elemento.
+
+::: {.callout-tip title="Os tipos mostrados pelo interpretador"}
+Ao pedir `:type foldr`, você verá um tipo mais geral, que menciona `Foldable`. Ele indica que a função serve também para outras estruturas, além das listas. Para listas, ele equivale ao tipo apresentado aqui.
+:::
+
+## Composição de funções
+
+Na matemática, a composição $f \circ g$ é a função que aplica primeiro $g$ e depois $f$. Em Haskell, ela é escrita com um ponto:
+
+```haskell
+(.) :: (b -> c) -> (a -> b) -> (a -> c)
+(f . g) x = f (g x)
+```
+
+A composição recebe duas funções e devolve uma terceira. É, portanto, uma função de alta ordem nos dois sentidos. Com ela, é possível definir funções ligando outras em sequência, sem mencionar o argumento:
+
+```{.haskell .executavel programa="composicao" expressao="somaQuadrados [1, 2, 3]"}
+somaQuadrados :: [Int] -> Int
+somaQuadrados = sum . map (^2)
+
+quantosPares :: [Int] -> Int
+quantosPares = length . filter even
+```
+
+A leitura é da direita para a esquerda: `somaQuadrados` eleva cada elemento ao quadrado e, em seguida, soma os resultados. A forma `somaQuadrados xs = sum (map (^2) xs)` é equivalente. Escolha a que ficar mais clara.
+
+A aplicação de função tem precedência maior que a composição. Por isso, para aplicar uma composição diretamente, são necessários parênteses: `(length . filter even) [1, 2, 3, 4]`.
+
+A composição também permite expressar propriedades. Aplicar `map` duas vezes seguidas é o mesmo que aplicar uma só vez a composição das funções:
+
+```haskell
+map f (map g xs)  ==  map (f . g) xs
+```
+
+O lado esquerdo percorre duas listas, e o direito, apenas uma.
+
+## Outras funções do Prelude
+
+O Prelude tem outras funções de alta ordem úteis para trabalhar com listas:
+
+| Função | O que faz | Exemplo | Valor |
+|---|---|---|---|
+| `all` | todos satisfazem? | `all even [2, 4]` | `True` |
+| `any` | algum satisfaz? | `any even [1, 3]` | `False` |
+| `takeWhile` | início, enquanto satisfaz | `takeWhile (<3) [1..9]` | `[1,2]` |
+| `dropWhile` | retira o início | `dropWhile (<3) [1..5]` | `[3,4,5]` |
+| `zipWith` | combina duas listas | `zipWith (+) [1, 2] [10, 20]` | `[11,22]` |
+
+A função `all` é a nossa `todos`. Antes de escrever uma função recursiva sobre listas, verifique se ela não é uma combinação de funções que já existem. O programa fica mais curto, e quem o lê reconhece logo a intenção: `map` transforma, `filter` seleciona e `foldr` resume.
+
+## Resumo
+
+- Uma função de alta ordem recebe funções como argumentos ou devolve uma função.
+- Aplicar uma função a menos argumentos do que ela espera produz outra função. Com operadores, isso se chama seção.
+- `map` aplica uma função a cada elemento, e `filter` seleciona os elementos que satisfazem um predicado.
+- `foldr` troca `:` por uma operação e `[]` por um valor inicial. `foldl` faz o resumo com um acumulador.
+- `f . g` é a função que aplica `g` e depois `f`.
+
+## Exercícios
+
+1. Use `map` para escrever `quadrados :: [Int] -> [Int]`, que devolve o quadrado de cada número de uma lista.
+2. Use `filter` para escrever `multiplosDe5 :: [Int] -> [Int]`, que devolve apenas os múltiplos de 5. Defina uma função auxiliar para o predicado.
+3. Use `map` e `filter` para escrever `quadradoDosPares :: [Int] -> [Int]`, que devolve o quadrado dos números pares de uma lista. A ordem das duas operações faz diferença no resultado? E no trabalho feito?
+4. Use `foldr` para escrever `concat'`, que concatena uma lista de listas: `concat' [[1,2],[3],[],[4,5]]` deve dar `[1,2,3,4,5]`.
+5. Use `foldl` para escrever `reverse'`, que inverte uma lista. Faça à mão o cálculo de `reverse' [1, 2, 3]`.
+6. Dê o tipo e explique o que faz cada função.
+   (a) `(++ "!")`
+   (b) ``map (`mod` 2)``
+   (c) `filter (/= ' ')`
+   (d) `not . even`
+7. Calcule à mão, escrevendo os parênteses, e confira.
+   (a) `foldr (:) [] [1, 2, 3]`
+   (b) `foldr (-) 10 [5, 3]`
+   (c) `foldl (-) 10 [5, 3]`
+8. Escreva `algum :: (a -> Bool) -> [a] -> Bool`, com o mesmo efeito de `any`, usando `foldr`. Ela termina para `algum (>10) [1..]`? E para `algum (<0) [1..]`?
+9. Escreva `maximoLista :: [Int] -> Int`, que devolve o maior elemento de uma lista não vazia, usando `foldr` ou `foldl`. Qual é o valor inicial mais adequado?
+10. Reescreva `map` e `filter` usando `foldr`.
+11. Escreva `combina`, com o mesmo efeito de `zipWith`, por recursão. Dê o seu tipo mais geral. Depois, use-a para calcular a soma dos produtos dos elementos de mesma posição de duas listas.
+12. Escreva `vezes :: Int -> (a -> a) -> a -> a`, em que `vezes n f x` aplica `f` a `x`, `n` vezes. Com ela, calcule $2^{10}$ a partir da função `(*2)`.
+13. Usando `foldl`, escreva outra versão da função `paraInt`, do @sec-listas, que converte um texto de algarismos em um número.
+
+## Leituras complementares {.unnumbered}
+
+As funções de alta ordem são tratadas em detalhes por @thompson-haskell. Em @learnyouahaskell, há muitos exemplos de `map`, `filter` e das dobras.

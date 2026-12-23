@@ -1,0 +1,308 @@
+# Booleanos e Caracteres {#sec-bool-char}
+
+::: {.callout-note title="Objetivos do capítulo"}
+- Combinar condições com os operadores lógicos
+- Definir funções sobre `Bool` por casamento de padrão
+- Escrever condições sem comparações redundantes
+- Trabalhar com caracteres, os seus códigos e o módulo `Data.Char`
+:::
+
+<!-- Base: slides da Aula 4. Os exercícios dos slides usam listas e tuplas e foram para o capítulo 5 (exercícios 10 e 13 a 16), porque no livro as listas vêm depois. Novos em relação aos slides: tabelas-verdade, definição de && por padrões, leis de De Morgan, ano bissexto, caracteres especiais, valorDigito, maiuscula, cifra de César e os exercícios. -->
+
+Nos capítulos anteriores, usamos valores lógicos em guardas e comparações, sem estudá-los com cuidado. Neste capítulo, vemos em detalhes o tipo `Bool` e, em seguida, o tipo `Char`, dos caracteres. Os dois são simples, mas aparecem em quase todos os programas: o primeiro controla as decisões, e o segundo é a base dos textos.
+
+## O tipo `Bool`
+
+O tipo `Bool` representa os valores lógicos e tem apenas dois valores: `True` (verdadeiro) e `False` (falso), escritos com a primeira letra maiúscula. O nome é uma homenagem a George Boole, matemático inglês que criou uma álgebra para a lógica.
+
+Todos os operadores de comparação resultam em um `Bool`. A expressão `3 > 2`, por exemplo, é do tipo `Bool` e vale `True`:
+
+```{.haskell .executavel expressao="3 > 2"}
+-- Sem programa: basta digitar as expressões no interpretador.
+```
+
+Como qualquer outro valor, um `Bool` pode ser argumento e resultado de funções, ou ganhar um nome com `where`. Ele não serve só para ser testado em guardas.
+
+### Operadores lógicos
+
+Os operadores `&&` ("e") e `||` ("ou") combinam dois valores lógicos. A função `not` ("não") inverte um valor. Como há poucos casos, é possível listar todos em uma **tabela-verdade**:
+
+| `a` | `b` | `a && b` | `a || b` | `not a` |
+|---|---|---|---|---|
+| `True` | `True` | `True` | `True` | `False` |
+| `True` | `False` | `False` | `True` | `False` |
+| `False` | `True` | `False` | `True` | `True` |
+| `False` | `False` | `False` | `False` | `True` |
+
+O resultado de `&&` só é verdadeiro quando os dois lados são verdadeiros. O de `||` só é falso quando os dois lados são falsos. Isso quer dizer que o "ou" é **inclusivo**: ele aceita que os dois lados sejam verdadeiros ao mesmo tempo.
+
+Pela tabela de precedências do @sec-avaliacao, `&&` agrupa antes de `||`, e as comparações agrupam antes dos dois. Já `not` é uma função, e a aplicação de função vem antes de tudo. Por isso, os parênteses são necessários em `not (x > 3)`: sem eles, Haskell tentaria calcular `not x`.
+
+A função abaixo diz se um ano é bissexto. São bissextos os anos divisíveis por 4 que não são divisíveis por 100 e, além deles, os divisíveis por 400:
+
+```{.haskell .executavel programa="logica" expressao="bissexto 2100"}
+divisivel :: Int -> Int -> Bool
+divisivel a b = a `mod` b == 0
+
+bissexto :: Int -> Bool
+bissexto ano =
+  (divisivel ano 4 && not (divisivel ano 100))
+  || divisivel ano 400
+```
+
+Teste também com 2000, 2024 e 2026.
+
+## Funções com `Bool`
+
+No @sec-recursao, usamos números como padrões, para escrever uma equação para cada caso. Os valores `True` e `False` também podem ser usados como padrões. Veja a função `xor`, o "ou exclusivo", que é verdadeira quando exatamente um dos argumentos é verdadeiro:
+
+```{.haskell .executavel programa="logica" expressao="xor False True"}
+xor :: Bool -> Bool -> Bool
+xor True  False = True
+xor False True  = True
+xor _     _     = False
+```
+
+As duas primeiras equações tratam os casos em que o resultado é `True`. A terceira usa o **sublinhado** (`_`), um padrão que casa com qualquer valor. Ela vale para todos os casos que não casaram com as anteriores. Como as equações são testadas de cima para baixo, a equação geral precisa ser a última.
+
+```
+xor True True
+= False          -- as duas primeiras equações não casam
+
+xor False True
+= True           -- segunda equação
+```
+
+### Definindo os operadores
+
+Os próprios operadores lógicos podem ser definidos com padrões. A função `e` tem o mesmo efeito de `&&`:
+
+```{.haskell .executavel programa="logica" expressao="e False (div 1 0 == 1)"}
+e :: Bool -> Bool -> Bool
+e False _ = False
+e True  b = b
+
+nao :: Bool -> Bool
+nao True  = False
+nao False = True
+```
+
+A primeira equação de `e` não usa o segundo argumento, e por isso ele nem chega a ser calculado. A expressão sugerida confirma: o resultado é `False`, sem erro de divisão por zero. É assim que a avaliação preguiçosa explica o comportamento de `&&` visto no @sec-avaliacao. Não há nada de especial no operador; basta a sua definição.
+
+Se tivéssemos escrito uma equação para cada linha da tabela-verdade, como `e False True = False` e `e False False = False`, o segundo argumento teria de ser calculado para se saber qual equação usar.
+
+### Condições sem redundância
+
+Um hábito comum entre iniciantes é usar guardas para devolver `True` ou `False`:
+
+```haskell
+aMaiorQueB :: Int -> Int -> Bool
+aMaiorQueB a b
+  | a > b     = True
+  | otherwise = False
+```
+
+A função está correta, mas a comparação `a > b` **já é** o valor que queremos devolver. É mais simples e mais claro escrever:
+
+```{.haskell .executavel programa="logica" expressao="aMaiorQueB 5 3"}
+aMaiorQueB :: Int -> Int -> Bool
+aMaiorQueB a b = a > b
+```
+
+O mesmo vale para outras construções. A tabela mostra formas redundantes e as formas equivalentes preferidas, em que `c` é uma condição qualquer:
+
+| Redundante | Preferida |
+|---|---|
+| `c == True` | `c` |
+| `c == False` | `not c` |
+| `if c then True else False` | `c` |
+| `if c then False else True` | `not c` |
+| `not (a == b)` | `a /= b` |
+| `not (a > b)` | `a <= b` |
+
+Com essa ideia, `xor` também pode ser escrita em uma linha. Dois valores lógicos satisfazem o "ou exclusivo" quando são diferentes:
+
+```haskell
+xor a b = a /= b
+```
+
+### Leis de De Morgan
+
+Ao negar uma condição composta, é fácil errar. As **leis de De Morgan** dizem como fazer: a negação passa para cada parte, e o "e" se troca com o "ou".
+
+```haskell
+not (a && b)  ==  not a || not b
+not (a || b)  ==  not a && not b
+```
+
+Por exemplo, "não é verdade que `x` está entre 1 e 10", ou `not (x >= 1 && x <= 10)`, é o mesmo que `x < 1 || x > 10`.
+
+Como `Bool` só tem dois valores, uma propriedade assim pode ser provada testando todos os casos. A função abaixo verifica a primeira lei para um par de valores:
+
+```{.haskell .executavel programa="logica" expressao="deMorgan True True && deMorgan True False && deMorgan False True && deMorgan False False"}
+deMorgan :: Bool -> Bool -> Bool
+deMorgan a b = not (a && b) == (not a || not b)
+```
+
+O resultado `True` é uma prova completa, porque não existem outros casos. Com números inteiros isso não seria possível, e foi preciso usar a indução.
+
+## O tipo `Char`
+
+O tipo `Char` representa **um** caractere, escrito entre aspas simples: `'a'`, `'Z'`, `'7'`, `'?'`, `' '`. Os caracteres seguem o padrão Unicode, que inclui letras acentuadas, alfabetos de outras línguas e símbolos.
+
+Três cuidados são importantes:
+
+- `'7'` é um caractere, e `7` é um número. A expressão `'7' + 1` está errada;
+- `'a'`, com aspas simples, é um `Char`, e `"a"`, com aspas duplas, é uma `String`;
+- `a`, sem aspas, é um nome, que precisa estar definido.
+
+Alguns caracteres especiais são escritos com uma barra invertida:
+
+| Caractere | Significado |
+|---|---|
+| `'\n'` | quebra de linha |
+| `'\t'` | tabulação |
+| `'\''` | aspas simples |
+| `'\\'` | barra invertida |
+
+Uma **`String`** é uma lista de caracteres. O tipo `String` é só outro nome para `[Char]`, e `"abc"` é o mesmo que `['a', 'b', 'c']`. As listas são o assunto do @sec-listas. Aqui, vamos trabalhar com um caractere de cada vez.
+
+### Códigos
+
+Cada caractere tem um código numérico. As funções `ord` e `chr` convertem um caractere no seu código e um código no seu caractere. Elas não estão no Prelude, mas no módulo **`Data.Char`**. Para usá-las, o programa precisa **importar** o módulo, com uma linha `import` no início:
+
+```{.haskell .executavel programa="caracteres" expressao="ord 'a'"}
+import Data.Char
+
+proximo :: Char -> Char
+proximo c = chr (ord c + 1)
+```
+
+Experimente `chr 97` e `proximo 'a'`. Os códigos seguem três sequências que vale a pena conhecer:
+
+| Caracteres | Códigos |
+|---|---|
+| `'0'` a `'9'` | 48 a 57 |
+| `'A'` a `'Z'` | 65 a 90 |
+| `'a'` a `'z'` | 97 a 122 |
+
+Não é preciso decorar os números. O importante é que, dentro de cada sequência, os códigos são **consecutivos**, e que as maiúsculas vêm antes das minúsculas. As letras acentuadas ficam fora dessas sequências: o código de `'é'`, por exemplo, é 233.
+
+Os operadores de comparação também funcionam com caracteres e comparam os seus códigos. Assim, `'a' < 'b'` é `True`, e `'Z' < 'a'` também.
+
+::: {.callout-tip title="Acentos no interpretador"}
+Ao mostrar um caractere ou uma `String`, o interpretador usa códigos para os caracteres que estão fora da tabela ASCII, como as letras acentuadas: `'é'` aparece como `'\233'`. O valor está correto, só a forma de mostrar é diferente. Para ver o texto como ele é, use `putStrLn`, como em `putStrLn "é"`.
+:::
+
+### Classificando caracteres
+
+Como os códigos são consecutivos, duas comparações bastam para saber se um caractere é um algarismo ou uma letra minúscula:
+
+```{.haskell .executavel programa="caracteres" expressao="ehDigito '7'"}
+ehDigito :: Char -> Bool
+ehDigito c = c >= '0' && c <= '9'
+
+ehMinuscula :: Char -> Bool
+ehMinuscula c = c >= 'a' && c <= 'z'
+```
+
+Repare que não usamos os números dos códigos. A condição `c >= '0'` é muito mais clara que `ord c >= 48`.
+
+O módulo `Data.Char` já tem funções para essas e outras verificações:
+
+| Função | O que faz | Exemplo | Valor |
+|---|---|---|---|
+| `isDigit` | é um algarismo? | `isDigit '3'` | `True` |
+| `isUpper` | é uma letra maiúscula? | `isUpper 'A'` | `True` |
+| `isLower` | é uma letra minúscula? | `isLower 'b'` | `True` |
+| `isAlpha` | é uma letra? | `isAlpha '3'` | `False` |
+| `isAlphaNum` | é uma letra ou um algarismo? | `isAlphaNum '?'` | `False` |
+| `isSpace` | é um espaço, tabulação ou quebra de linha? | `isSpace ' '` | `True` |
+| `toUpper` | converte em maiúscula | `toUpper 'a'` | `'A'` |
+| `toLower` | converte em minúscula | `toLower 'A'` | `'a'` |
+
+Nos programas, prefira essas funções. Elas também tratam as letras acentuadas: `isLower 'é'` é `True`, enquanto `ehMinuscula 'é'` é `False`.
+
+### Convertendo caracteres
+
+A distância entre um caractere e o início da sua sequência é útil em várias conversões. Para obter o valor numérico de um algarismo, basta subtrair o código de `'0'`:
+
+```{.haskell .executavel programa="caracteres" expressao="valorDigito '7' + 1"}
+valorDigito :: Char -> Int
+valorDigito c = ord c - ord '0'
+```
+
+Para `'7'`, o cálculo é `55 - 48`, ou 7. A distância entre uma letra minúscula e a maiúscula correspondente também é sempre a mesma, e com ela podemos escrever uma versão de `toUpper`:
+
+```{.haskell .executavel programa="caracteres" expressao="maiuscula 'h'"}
+maiuscula :: Char -> Char
+maiuscula c
+  | ehMinuscula c = chr (ord c + (ord 'A' - ord 'a'))
+  | otherwise     = c
+```
+
+A guarda é importante. Sem ela, `maiuscula '?'` devolveria outro caractere, sem sentido. Com ela, tudo o que não é letra minúscula fica como está.
+
+### Um exemplo: a cifra de César
+
+A **cifra de César** é uma forma antiga de esconder mensagens: cada letra é trocada pela que está algumas posições adiante no alfabeto. Com deslocamento 3, `a` vira `d` e `b` vira `e`. Depois do `z`, volta-se ao `a`.
+
+O resto da divisão por 26 faz essa volta. Primeiro, convertemos a letra na sua posição, de 0 a 25. Depois, somamos o deslocamento, calculamos o resto e convertemos a posição de volta em letra:
+
+```{.haskell .executavel programa="caracteres" expressao="cifra 3 'y'"}
+cifra :: Int -> Char -> Char
+cifra n c
+  | ehMinuscula c = chr (ord 'a' + (posicao + n) `mod` 26)
+  | otherwise     = c
+  where
+    posicao = ord c - ord 'a'
+```
+
+O cálculo de `cifra 3 'y'` é:
+
+```
+cifra 3 'y'
+   ?? ehMinuscula 'y'  = True
+   posicao = ord 'y' - ord 'a' = 121 - 97 = 24
+= chr (97 + (24 + 3) `mod` 26)
+= chr (97 + 1)
+= 'b'
+```
+
+Para decifrar, basta usar o deslocamento contrário: `cifra (-3) 'b'` devolve `'y'`. Isso funciona porque o resto calculado por `mod` nunca é negativo quando o divisor é positivo, como vimos no @sec-recursao.
+
+Para cifrar uma palavra inteira, falta aplicar `cifra` a cada um dos seus caracteres. É o tipo de problema que resolveremos com as listas, no próximo capítulo.
+
+## Resumo
+
+- `Bool` tem os valores `True` e `False`, combinados com `&&`, `||` e `not`.
+- `True` e `False` podem ser usados como padrões, e `_` casa com qualquer valor.
+- Uma comparação já é um `Bool`: não é preciso guarda nem `if` para devolver `True` ou `False`.
+- `Char` representa um caractere, entre aspas simples. Uma `String` é uma lista de caracteres.
+- `ord` e `chr` convertem entre caracteres e códigos. Elas e as funções de classificação estão em `Data.Char`.
+
+## Exercícios
+
+1. Dê o valor de cada expressão e confira no interpretador.
+   (a) `not True || True`
+   (b) `not (True || True)`
+   (c) `False && False || True`
+   (d) `'B' < 'a' && '9' < 'A'`
+2. Escreva `implica :: Bool -> Bool -> Bool`, que só é falsa quando o primeiro argumento é verdadeiro e o segundo é falso. Faça uma versão com padrões e outra com os operadores lógicos.
+3. Escreva `ou`, com o mesmo efeito de `||`, usando padrões. A sua função calcula o segundo argumento quando o primeiro é `True`? Confira com `ou True (div 1 0 == 1)`.
+4. Simplifique as definições.
+   (a) `f x = if x > 10 then True else False`
+   (b) `g x y = not (x < y) == True`
+   (c) `h a b = if a then b else False`
+5. Escreva a segunda lei de De Morgan como uma função e verifique todos os casos.
+6. Escreva `diasNoMes :: Int -> Int -> Int`, que recebe o mês e o ano e devolve a quantidade de dias do mês. Use `bissexto`.
+7. Escreva `dataValida :: Int -> Int -> Int -> Bool`, que recebe dia, mês e ano. Não use guardas nem `if`.
+8. Escreva `ehVogal :: Char -> Bool`, que aceita vogais maiúsculas e minúsculas, sem acento. Dica: `toLower` reduz o número de comparações.
+9. Escreva `trocaCaixa :: Char -> Char`, que converte maiúsculas em minúsculas e minúsculas em maiúsculas, sem alterar os outros caracteres.
+10. Escreva `digitoParaChar :: Int -> Char`, que faz o contrário de `valorDigito`. O que a sua função deve fazer com números fora do intervalo de 0 a 9?
+11. Escreva `valorHexa :: Char -> Int`, que devolve o valor de um algarismo hexadecimal: `'0'` a `'9'` valem de 0 a 9, e as letras de `'a'` a `'f'`, maiúsculas ou minúsculas, valem de 10 a 15.
+12. Modifique `cifra` para que ela trate também as letras maiúsculas. Evite repetir o cálculo nas duas guardas.
+
+## Leituras complementares {.unnumbered}
+
+Os tipos `Bool` e `Char` são apresentados em @thompson-haskell. A documentação do módulo `Data.Char` lista todas as suas funções e pode ser consultada em <https://hackage.haskell.org/package/base/docs/Data-Char.html>. Este capítulo também tem como base o material de @vladimir-tipos.

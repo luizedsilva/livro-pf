@@ -1,0 +1,35 @@
+# Prefácio {.unnumbered}
+
+<!-- Rascunho: os autores devem ajustar o texto final. -->
+
+Este livro apresenta a **programação funcional** e a linguagem **Haskell** de forma introdutória e progressiva. Os capítulos partem da ideia de programar com funções, passam pelos tipos básicos, pela recursão e pelas listas, e chegam às funções de alta ordem, às classes de tipos e às árvores.
+
+O texto tem como base as apresentações de aula do Prof. Eliseu César Miguel para a disciplina de **Programação Funcional**, na Universidade Federal de Alfenas (UNIFAL-MG), reorganizadas e ampliadas para compor o livro.
+
+## Como usar os exemplos {.unnumbered}
+
+Sempre que faz sentido, o programa vem acompanhado de uma expressão sugerida para você testar, como neste exemplo:
+
+```{.haskell .executavel expressao="saudacao \"Ana\""}
+saudacao :: String -> String
+saudacao nome = "Bem-vinda, " ++ nome ++ "!"
+```
+
+::: {.content-visible when-format="html:js"}
+Nesta versão online, os programas podem ser executados diretamente na página, sem instalar nada. Em cada bloco executável:
+
+- digite uma expressão no campo `ghci>` e pressione **Executar** (ou Enter);
+- use **Editar** para alterar o programa e **Restaurar** para voltar ao código original;
+- use `:type` antes de uma expressão para ver o tipo dela, como em `:type saudacao`;
+- use **Rodar no GHC** para executar o mesmo programa no compilador GHC.
+
+Os exemplos usam o [MicroHs](https://github.com/augustss/MicroHs), um compilador Haskell que roda no próprio navegador. Na primeira execução são baixados cerca de 1,5 MB, que depois ficam guardados. As mensagens de erro podem ser diferentes das do GHC, e um programa que demora mais de 10 segundos é interrompido.
+
+O botão **Rodar no GHC** precisa de internet e envia o programa e a expressão ao site [play.haskell.org](https://play.haskell.org), que os executa. Não coloque dados pessoais neles.
+:::
+
+::: {.content-hidden when-format="html:js"}
+Para executar um exemplo, copie o programa para um arquivo com extensão `.hs`, carregue-o no GHCi com o comando `:load` e digite a expressão indicada após `ghci>`. A instalação e o uso do interpretador são descritos no @sec-ambiente.
+:::
+
+O livro foi produzido com o [Quarto](https://quarto.org/docs/books). Ferramentas de inteligência artificial foram usadas como apoio na organização e na redação do material.

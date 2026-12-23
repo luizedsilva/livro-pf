@@ -1,0 +1,16 @@
+Motor Haskell dos blocos executáveis
+====================================
+mhs-embed.js e mhs-embed.wasm: MicroHs 0.18.4.0, de Lennart Augustsson,
+compilado para WebAssembly, com a biblioteca base embutida.
+
+Origem:   https://microhs.org/web-mhs/   (copiados em 23/12/2026)
+Projeto:  https://github.com/augustss/MicroHs
+Licença:  Apache 2.0 (LICENSE-MicroHs)
+
+SHA-256
+  mhs-embed.js    9942a9d8c752d5734e4886424831b28ec3a192123398d48206085c1440f3f496
+  mhs-embed.wasm  5903b29031dc669cd8f6d66d8413b5888147c7a62d34f5c7ea346c32f6d59276
+
+Os dois arquivos ficam no livro para que os exemplos não dependam de outro site
+nem mudem de comportamento sem aviso. Para atualizar, troque os dois juntos e
+teste os blocos. O arquivo mhs-worker.js é do livro.

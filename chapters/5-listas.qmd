@@ -1,0 +1,470 @@
+# Listas e Tuplas {#sec-listas}
+
+::: {.callout-note title="Objetivos do capítulo"}
+- Construir listas e reconhecer os seus tipos
+- Separar a cabeça e a cauda de uma lista por casamento de padrão
+- Escrever funções recursivas sobre listas
+- Usar tuplas para agrupar valores de tipos diferentes
+:::
+
+<!-- Base: slides da Aula 3 (Listas e Tuplas). Novos em relação aos slides: comprimento e concatenação por recursão, inversão com acumulador, ordenação por inserção, zip e parte dos exercícios. -->
+
+Os programas vistos até aqui trabalham com um valor de cada vez: um número, um caractere, um valor lógico. Para tratar uma coleção de valores, como as vendas de uma semana ou as letras de uma palavra, a estrutura mais usada em Haskell é a **lista**. As listas são definidas de forma recursiva e, por isso, combinam bem com a recursão do @sec-recursao: a maior parte das funções deste capítulo segue um mesmo esquema, que vale a pena dominar. No fim do capítulo, apresentamos as **tuplas**, que agrupam uma quantidade fixa de valores, possivelmente de tipos diferentes.
+
+## Listas em Haskell
+
+Uma **lista** é uma sequência de elementos **do mesmo tipo**, escrita entre colchetes, com os elementos separados por vírgulas. Se os elementos são do tipo `t`, a lista é do tipo `[t]`, que se lê "lista de `t`":
+
+| Lista | Tipo |
+|---|---|
+| `[1, 2, 3]` | `[Int]` |
+| `[True, False]` | `[Bool]` |
+| `['a', 'b', 'c']` | `[Char]` |
+| `[[1, 2], [3]]` | `[[Int]]` |
+| `[sum, product]` | `[[Int] -> Int]` |
+
+As duas últimas linhas mostram que os elementos podem ser de qualquer tipo. Em `[[1, 2], [3]]`, cada elemento é uma lista de inteiros. Em `[sum, product]`, cada elemento é uma função que recebe uma lista de inteiros e devolve um inteiro.
+
+Como todos os elementos precisam ter o mesmo tipo, `[1, 'a']` não é uma lista válida, e o erro aparece antes de o programa ser executado. A **lista vazia**, escrita `[]`, não tem elementos e pode ser usada como lista de qualquer tipo.
+
+O tipo `String` é apenas outro nome para `[Char]`. Um texto entre aspas é uma forma mais cômoda de escrever uma lista de caracteres. Confira:
+
+```{.haskell .executavel expressao="\"abc\" == ['a', 'b', 'c']"}
+-- Sem programa: basta digitar as expressões no interpretador.
+```
+
+Experimente também `[1, 'a']`, para ver a mensagem de erro, e `:type ['a', 'b']`, para ver o tipo.
+
+### Ordem e repetição
+
+Em uma lista, a ordem e a repetição dos elementos importam. Duas listas são iguais quando têm os mesmos elementos, na mesma ordem e na mesma quantidade. Por isso, as comparações `[1, 2] == [2, 1]` e `[1, 1, 2] == [1, 2]` resultam em `False`. É uma diferença importante em relação aos conjuntos da matemática.
+
+### Intervalos
+
+Listas de números em sequência podem ser escritas como **intervalos**, indicando o primeiro e o último valor. Se o segundo valor também for informado, ele define o passo:
+
+| Intervalo | Lista |
+|---|---|
+| `[1..5]` | `[1, 2, 3, 4, 5]` |
+| `[1, 3..9]` | `[1, 3, 5, 7, 9]` |
+| `[10, 8..0]` | `[10, 8, 6, 4, 2, 0]` |
+| `[5..1]` | `[]` |
+| `['a'..'e']` | `"abcde"` |
+
+No quarto exemplo, o resultado é a lista vazia: sem o segundo valor, o passo é sempre 1, e não há como ir de 5 a 1 somando 1. Para uma sequência decrescente, escreva `[5, 4..1]`.
+
+```{.haskell .executavel expressao="pares"}
+pares :: [Int]
+pares = [0, 2..20]
+```
+
+## Construção de listas
+
+### O operador `:`
+
+O operador `:`, chamado de **cons**, coloca um elemento no início de uma lista. O elemento fica à esquerda, e a lista, à direita:
+
+```haskell
+1 : [2, 3]     -- [1,2,3]
+'a' : "bc"     -- "abc"
+[] : [[1, 2]]  -- [[],[1,2]]
+```
+
+O tipo desse operador é
+
+```haskell
+(:) :: t -> [t] -> [t]
+```
+
+A letra `t` é uma **variável de tipo**: ela representa um tipo qualquer. O tipo de `:` diz, então, que um elemento de tipo `t` e uma lista de elementos **desse mesmo tipo** `t` formam outra lista do tipo `[t]`. Funções assim, que servem para vários tipos, são chamadas de **polimórficas** e são estudadas no @sec-classes.
+
+Toda lista é construída com `:` a partir da lista vazia. A notação com colchetes é só uma abreviação:
+
+```haskell
+[1, 2, 3]  ==  1 : 2 : 3 : []  ==  1 : (2 : (3 : []))
+```
+
+Os parênteses podem ser omitidos porque o operador `:` associa à direita. Como o lado direito precisa ser uma lista, a expressão `1 : 2 : 3` está errada, pois 3 não é uma lista. Também está errada `[] : [1, 2]`: os elementos de `[1, 2]` são números, e `[]` não é um número.
+
+```{.haskell .executavel expressao="1 : 2 : 3 : []"}
+-- Sem programa: basta digitar as expressões no interpretador.
+```
+
+Depois, retire o `: []` do final da expressão e veja a mensagem de erro.
+
+### O operador `++`
+
+O operador `++` faz a **concatenação** de duas listas do mesmo tipo:
+
+```haskell
+(++) :: [t] -> [t] -> [t]
+
+[1, 2] ++ [3]  -- [1,2,3]
+"a" ++ "b"     -- "ab"
+```
+
+É comum confundir os dois operadores. Em `:`, o lado esquerdo é **um elemento**. Em `++`, os dois lados são **listas**. Assim, `1 : [2, 3]` e `[1] ++ [2, 3]` dão o mesmo resultado, mas `1 ++ [2, 3]` e `[1] : [2, 3]` estão errados.
+
+Há também uma diferença de custo. Colocar um elemento no início com `:` é uma única operação, qualquer que seja o tamanho da lista. A concatenação precisa percorrer toda a lista da esquerda, como veremos adiante, na definição de `++`.
+
+## Casamento de padrão com listas
+
+Uma lista ou é vazia, ou é formada por um primeiro elemento, a **cabeça**, seguido de uma lista com os demais, a **cauda**. Não há outra possibilidade. Cada um desses dois casos corresponde a um **padrão**:
+
+- `[]` casa somente com a lista vazia;
+- `(x:xs)` casa com qualquer lista que tenha pelo menos um elemento: `x` recebe a cabeça e `xs`, a cauda.
+
+A cauda é sempre uma lista, mesmo que vazia. Já a cabeça é um elemento, do tipo dos elementos da lista:
+
+| Lista | `x` | `xs` |
+|---|---|---|
+| `[1, 2, 3, 4]` | `1` | `[2, 3, 4]` |
+| `[7]` | `7` | `[]` |
+| `"sol"` | `'s'` | `"ol"` |
+| `[[1, 2], [3]]` | `[1, 2]` | `[[3]]` |
+| `[]` | não casa | não casa |
+
+Os nomes `x` e `xs` são uma convenção: `xs` é lido como o plural de `x`. Outros nomes, como `(a:resto)`, funcionam da mesma forma. Os parênteses são necessários quando o padrão é argumento de uma função.
+
+Com esse padrão, é fácil definir as funções que devolvem a cabeça e a cauda:
+
+```{.haskell .executavel programa="listas" expressao="cabeca [1, 2, 3, 4]"}
+cabeca :: [t] -> t
+cabeca (x:_) = x
+
+cauda :: [t] -> [t]
+cauda (_:xs) = xs
+```
+
+O sublinhado (`_`) é um padrão que casa com qualquer valor, sem lhe dar um nome. Ele mostra que aquela parte da lista não é usada na definição.
+
+O Prelude já tem essas funções, com os nomes `head` e `tail`. Nenhuma delas está definida para a lista vazia. Avalie `cabeca []` no bloco acima: a expressão é aceita, mas a execução termina com um erro, porque nenhuma equação se aplica. Ao escrever uma função sobre listas, pense sempre no que ela deve fazer com a lista vazia.
+
+Os padrões podem ser mais específicos. `[x]` casa com listas de exatamente um elemento, e `(x:y:resto)`, com listas de pelo menos dois:
+
+```{.haskell .executavel programa="listas" expressao="descreve [5, 8, 2]"}
+descreve :: [Int] -> String
+descreve []      = "lista vazia"
+descreve [x]     = "um elemento: " ++ show x
+descreve (x:y:_) = "inicia com " ++ show x ++ " e " ++ show y
+```
+
+As equações são testadas de cima para baixo, e vale a primeira cujo padrão casa com o argumento. A função `show` converte um valor em texto. Evitamos acentos nesses textos porque o interpretador mostra os caracteres acentuados de uma `String` por códigos: `"é"` aparece como `"\233"`.
+
+## Funções recursivas sobre listas
+
+Como toda lista é vazia ou tem cabeça e cauda, uma função sobre listas costuma ter duas equações:
+
+- o **caso base**, para a lista vazia, em que o resultado é conhecido;
+- o **caso recursivo**, para a lista `(x:xs)`, em que o resultado é obtido combinando `x` com o resultado da própria função aplicada a `xs`.
+
+A recursão termina porque a cauda tem sempre um elemento a menos que a lista. Em algum momento, a lista fica vazia e o caso base é usado.
+
+### Soma dos elementos
+
+A soma dos elementos da lista vazia é 0. A soma de uma lista não vazia é a cabeça mais a soma da cauda:
+
+```{.haskell .executavel programa="listas" expressao="sumList [1, 3, 2]"}
+sumList :: [Int] -> Int
+sumList []     = 0
+sumList (x:xs) = x + sumList xs
+```
+
+O cálculo pode ser feito à mão, substituindo cada chamada pela sua definição, como no @sec-avaliacao:
+
+```
+sumList [1, 3, 2]
+= 1 + sumList [3, 2]
+= 1 + (3 + sumList [2])
+= 1 + (3 + (2 + sumList []))
+= 1 + (3 + (2 + 0))
+= 6
+```
+
+Por que a soma da lista vazia é 0? Porque 0 é o valor que não altera a soma. Se o caso base fosse outro, esse valor seria acrescentado a todos os resultados. O Prelude tem essa função pronta, com o nome `sum`.
+
+### Comprimento
+
+O comprimento de uma lista segue o mesmo esquema. A diferença é que o valor da cabeça não importa: cada elemento contribui com 1.
+
+```{.haskell .executavel programa="listas" expressao="comprimento \"haskell\""}
+comprimento :: [t] -> Int
+comprimento []     = 0
+comprimento (_:xs) = 1 + comprimento xs
+```
+
+Como a função não usa os elementos, ela serve para listas de qualquer tipo, e por isso o seu tipo tem a variável `t`. Teste com `comprimento [True, False]` e `comprimento [[1, 2], [3]]`. No Prelude, essa função se chama `length`.
+
+### Transformação dos elementos
+
+O resultado de uma função sobre listas também pode ser uma lista. A função `double` devolve uma lista com o dobro de cada elemento:
+
+```{.haskell .executavel programa="listas" expressao="double [5, 3]"}
+double :: [Int] -> [Int]
+double []     = []
+double (x:xs) = (2 * x) : double xs
+```
+
+Agora o caso base é a lista vazia, e a combinação é feita com `:`, que coloca o dobro da cabeça na frente do resultado da cauda:
+
+```
+double [5, 3]
+= (2 * 5) : double [3]
+= 10 : ((2 * 3) : double [])
+= 10 : (6 : [])
+= [10, 6]
+```
+
+A lista original não é alterada. Em Haskell, os valores nunca mudam: `double` constrói uma lista nova. Percorrer uma lista transformando cada elemento é tão comum que há uma função pronta para isso, `map`, apresentada no @sec-alta-ordem.
+
+### Concatenação
+
+O operador `++` também pode ser definido por recursão. Para não repetir o nome do Prelude, vamos chamar a função de `concatena`:
+
+```{.haskell .executavel programa="listas" expressao="concatena [1, 2] [3, 4, 5]"}
+concatena :: [t] -> [t] -> [t]
+concatena []     ys = ys
+concatena (x:xs) ys = x : concatena xs ys
+```
+
+A recursão é feita só na primeira lista. Se ela é vazia, o resultado é a segunda. Se não, a cabeça da primeira lista é a cabeça do resultado, e o restante é a concatenação da cauda com a segunda lista. A definição explica o custo citado antes: há uma chamada para cada elemento da primeira lista, e o tamanho da segunda não importa.
+
+## Busca em uma lista
+
+A função `membro` verifica se um valor está em uma lista. O valor não está na lista vazia. Em uma lista não vazia, ou ele é a cabeça, ou deve ser procurado na cauda:
+
+```{.haskell .executavel programa="listas" expressao="membro 3 [5, 3, 2]"}
+membro :: Int -> [Int] -> Bool
+membro _ [] = False
+membro x (y:ys)
+  | x == y    = True
+  | otherwise = membro x ys
+```
+
+As guardas escolhem entre os dois casos da lista não vazia. Se `x` é igual à cabeça, a busca termina, e o resto da lista não é examinado:
+
+```
+membro 3 [5, 3, 2]
+   ?? 3 == 5     = False
+   ?? otherwise  = True
+= membro 3 [3, 2]
+   ?? 3 == 3     = True
+= True
+```
+
+Um erro comum é tentar escrever a função com o padrão repetido, `membro x (x:ys) = True`. Isso não é permitido: em Haskell, uma variável só pode aparecer uma vez nos padrões de uma equação. Para comparar dois valores, use `==`.
+
+As guardas de `membro` devolvem `True` quando a comparação é verdadeira, uma redundância comentada no @sec-bool-char. A mesma função pode ser escrita com o operador `||`:
+
+```haskell
+membro x (y:ys) = x == y || membro x ys
+```
+
+No Prelude, a função se chama `elem`, e é comum usá-la em forma infixa: ``3 `elem` [5, 3, 2]``.
+
+## Inversão e acumuladores
+
+A inversão de uma lista também pode ser definida pelo esquema usual. O inverso da lista vazia é a lista vazia, e o inverso de `(x:xs)` é o inverso de `xs` seguido de `x`:
+
+```{.haskell .executavel programa="listas" expressao="inverte [1, 2, 3, 4]"}
+inverte :: [t] -> [t]
+inverte []     = []
+inverte (x:xs) = inverte xs ++ [x]
+```
+
+A definição está correta, mas é ineficiente. Para colocar `x` no final, `++` percorre toda a lista já invertida. Em uma lista de $n$ elementos, são percorridas listas de tamanhos $0, 1, 2, \ldots, n - 1$, num total de cerca de $n^2/2$ passos.
+
+Uma forma melhor se parece com a inversão de uma pilha de pratos: retira-se um prato de cada vez do topo, colocando-o sobre uma nova pilha. O primeiro prato retirado fica no fundo. A nova pilha é um argumento a mais, chamado de **acumulador**, que começa vazio:
+
+```{.haskell .executavel programa="listas" expressao="inverte' [1, 2, 3, 4]"}
+inverte' :: [t] -> [t]
+inverte' lista = passa lista []
+  where
+    passa []     acc = acc
+    passa (x:xs) acc = passa xs (x : acc)
+```
+
+A função auxiliar `passa` é definida dentro de `inverte'`, depois da palavra `where`, e só pode ser usada ali. O apóstrofo faz parte do nome: é costume usá-lo para indicar uma variação de outra função. Os passos para inverter `[1, 2, 3]` são:
+
+| Lista | Acumulador |
+|---|---|
+| `[1, 2, 3]` | `[]` |
+| `[2, 3]` | `[1]` |
+| `[3]` | `[2, 1]` |
+| `[]` | `[3, 2, 1]` |
+
+Cada passo usa apenas `:`, e a inversão de $n$ elementos é feita em $n$ passos. No Prelude, a função se chama `reverse`.
+
+## Ordenação por inserção
+
+Vamos usar as ideias do capítulo em um problema maior: ordenar uma lista de inteiros. Pelo esquema recursivo, supomos que a cauda já pode ser ordenada pela própria função. Falta, então, colocar a cabeça no lugar certo dentro da cauda ordenada. Essa parte é outra função, `insere`:
+
+```{.haskell .executavel programa="listas" expressao="ordena [3, 1, 4, 1, 5]"}
+-- insere x em uma lista que já está ordenada
+insere :: Int -> [Int] -> [Int]
+insere x [] = [x]
+insere x (y:ys)
+  | x <= y    = x : y : ys
+  | otherwise = y : insere x ys
+
+ordena :: [Int] -> [Int]
+ordena []     = []
+ordena (x:xs) = insere x (ordena xs)
+```
+
+Se `x` é menor ou igual à cabeça da lista ordenada, ele deve ficar na frente de todos. Se não, a cabeça `y` permanece onde está, e `x` é inserido na cauda. Acompanhe a execução:
+
+```
+ordena [3, 1, 2]
+= insere 3 (insere 1 (insere 2 []))
+= insere 3 (insere 1 [2])
+= insere 3 [1, 2]
+= 1 : insere 3 [2]
+= 1 : 2 : insere 3 []
+= [1, 2, 3]
+```
+
+Dividir o problema em funções pequenas, cada uma com uma tarefa clara, é a forma usual de programar em Haskell. Teste `insere` separadamente, com `insere 3 [1, 2, 5]`, antes de testar `ordena`.
+
+## Tuplas
+
+Uma **tupla** agrupa valores que podem ser de tipos **diferentes**. Ela é escrita entre parênteses, e o seu tipo mostra o tipo de cada componente:
+
+| Tupla | Tipo |
+|---|---|
+| `(1, 'a')` | `(Int, Char)` |
+| `("Joao", 25)` | `(String, Int)` |
+| `(True, "a", 3.0)` | `(Bool, String, Float)` |
+
+Listas e tuplas servem a propósitos diferentes:
+
+| | Lista | Tupla |
+|---|---|---|
+| Tipo dos elementos | todos iguais | podem ser diferentes |
+| Quantidade | qualquer uma | fixa, definida pelo tipo |
+| Exemplo de uso | as vendas de vários dias | o dia e a venda daquele dia |
+
+A quantidade de componentes faz parte do tipo. Por isso, `(1, 2)` e `(1, 2, 3)` são de tipos diferentes e não podem ser elementos de uma mesma lista.
+
+As tuplas de dois componentes são chamadas de **pares**. Para elas, o Prelude tem as funções `fst`, que devolve o primeiro componente, e `snd`, que devolve o segundo. Elas não funcionam com tuplas maiores.
+
+### Casamento de padrão com tuplas
+
+A forma mais comum de usar os componentes de uma tupla é dar um nome a cada um por casamento de padrão:
+
+```{.haskell .executavel programa="tuplas" expressao="somaPar (3, 4)"}
+somaPar :: (Int, Int) -> Int
+somaPar (x, y) = x + y
+```
+
+Note que `somaPar` recebe **um** argumento, que é um par. A chamada é `somaPar (3, 4)`, e não `somaPar 3 4`.
+
+O sublinhado é usado para os componentes que não interessam:
+
+```{.haskell .executavel programa="tuplas" expressao="idade dados"}
+type Pessoa = (String, Int)
+
+dados :: Pessoa
+dados = ("Alice", 30)
+
+nome :: Pessoa -> String
+nome (n, _) = n
+
+idade :: Pessoa -> Int
+idade (_, i) = i
+```
+
+A declaração `type` dá um novo nome a um tipo que já existe. `Pessoa` e `(String, Int)` são o mesmo tipo, mas o nome torna as declarações mais claras.
+
+Uma tupla também é útil para devolver mais de um resultado. A função abaixo calcula o quociente e o resto da divisão:
+
+```{.haskell .executavel programa="tuplas" expressao="divide 17 5"}
+divide :: Int -> Int -> (Int, Int)
+divide a b = (a `div` b, a `mod` b)
+```
+
+### Listas de tuplas
+
+Listas e tuplas podem ser combinadas. Uma lista de pares é uma forma simples de representar uma tabela. A função `maiores` devolve os nomes das pessoas com 18 anos ou mais. O padrão `((n, i):resto)` separa a cabeça e a cauda e, ao mesmo tempo, os dois componentes da cabeça:
+
+```{.haskell .executavel programa="tuplas" expressao="maiores turma"}
+turma :: [Pessoa]
+turma = [("Ana", 21), ("Bruno", 17), ("Carla", 19)]
+
+maiores :: [Pessoa] -> [String]
+maiores [] = []
+maiores ((n, i):resto)
+  | i >= 18   = n : maiores resto
+  | otherwise = maiores resto
+```
+
+A função `zip`, do Prelude, constrói uma lista de pares a partir de duas listas, juntando os elementos de mesma posição. Se uma das listas é mais longa, os elementos que sobram são ignorados. Uma definição possível é:
+
+```{.haskell .executavel programa="tuplas" expressao="junta [1, 2, 3] \"abcd\""}
+junta :: [a] -> [b] -> [(a, b)]
+junta (x:xs) (y:ys) = (x, y) : junta xs ys
+junta _      _      = []
+```
+
+Aqui há duas variáveis de tipo, `a` e `b`, porque as duas listas podem ser de tipos diferentes. A segunda equação é usada quando pelo menos uma das listas está vazia.
+
+## Resumo
+
+- Uma lista tem elementos do mesmo tipo. É vazia, `[]`, ou tem cabeça e cauda, `(x:xs)`.
+- `:` coloca um elemento no início de uma lista. `++` concatena duas listas e percorre a da esquerda.
+- Uma função recursiva sobre listas costuma ter uma equação para `[]` e outra para `(x:xs)`.
+- Um acumulador é um argumento a mais que guarda o resultado parcial e pode evitar repetição de trabalho.
+- Uma tupla tem uma quantidade fixa de componentes, que podem ser de tipos diferentes.
+
+## Exercícios
+
+Os exercícios 1 a 5 usam o programa abaixo, que registra a venda de cada dia de um período, com os dias numerados de 0 a 7.[ Use **Editar** para escrever as suas funções no próprio bloco.]{.content-visible when-format="html:js"}
+
+```{.haskell .executavel programa="vendas" expressao="vendas 5"}
+periodo :: Int
+periodo = 7
+
+maxi :: Int -> Int -> Int
+maxi m n
+  | m >= n    = m
+  | otherwise = n
+
+vendas :: Int -> Int
+vendas 0 = 0
+vendas 1 = 41
+vendas 2 = 72
+vendas 3 = 48
+vendas 4 = 0
+vendas 5 = 91
+vendas 6 = 55
+vendas 7 = 30
+```
+
+1. Escreva `listaVendas :: Int -> [Int]`, que devolve a lista das vendas do dia 0 até o dia dado. O resultado de `listaVendas periodo` deve ser `[0,41,72,48,0,91,55,30]`.
+2. Escreva uma função que devolve uma lista do tipo `[[Int]]`, em que cada elemento é uma lista com o dia e a venda, como `[[0,0],[1,41],[2,72]]`.
+3. Escreva uma função que devolve a mesma informação como uma lista de pares, do tipo `[(Int, Int)]`. Qual das duas representações é mais adequada? Por quê?
+4. Escreva uma função que devolve o dia da maior venda do período. O que a sua função faz quando há empate?
+5. Usando a ideia de `ordena`, escreva uma função que ordena a lista de pares do exercício 3 da maior venda para a menor.
+6. Diga, sem usar o computador, quais expressões estão erradas e qual é o valor das demais. Depois, confira.
+   (a) `[1, 2] : [[3]]`
+   (b) `[1, 2] ++ 3`
+   (c) `'a' : 'b' : []`
+   (d) `"a" : "b"`
+   (e) `[] ++ [[]]`
+7. Escreva `ultimo :: [t] -> t`, que devolve o último elemento de uma lista não vazia, sem usar `inverte`.
+8. Escreva `conta :: Int -> [Int] -> Int`, que devolve quantas vezes um número aparece em uma lista.
+9. Escreva `semRepeticao :: [Int] -> [Int]`, que retira os elementos repetidos de uma lista. Use a função `elem`.
+10. Escreva `separa :: [(a, b)] -> ([a], [b])`, que faz o contrário de `junta`. Por exemplo, `separa [(1, 'a'), (2, 'b')]` deve dar `([1,2],"ab")`.
+11. Escreva `soma2 :: [Int] -> Int`, que soma os elementos de uma lista usando um acumulador. Faça à mão o cálculo de `soma2 [1, 3, 2]` e compare com o de `sumList`.
+12. Escreva `intercala :: [Int] -> [Int] -> [Int]`, que recebe duas listas ordenadas e devolve uma lista ordenada com os elementos das duas, sem usar `ordena`.
+
+Os exercícios 13 a 16 usam caracteres e as funções do módulo `Data.Char`, vistas no @sec-bool-char.
+
+13. Escreva `marca :: String -> [(Bool, Char)]`, que forma um par para cada caractere de um texto. O primeiro componente é `True` se o caractere é uma letra ou um algarismo, e `False`, caso contrário. Por exemplo, `marca "a?1"` deve dar `[(True,'a'),(False,'?'),(True,'1')]`.
+14. Escreva `filtra :: [(Bool, Char)] -> String`, que recebe uma lista como a do exercício anterior e devolve só os caracteres marcados com `True`.
+15. Escreva `paraInt :: String -> Int`, que converte um texto formado por algarismos no número correspondente: `paraInt "2026"` deve dar 2026. Dica: use um acumulador, que é multiplicado por 10 a cada passo.
+16. Escreva `tabelaAscii :: [(Int, Char)]`, a lista dos códigos de 32 a 126 com os seus caracteres.
+
+## Leituras complementares {.unnumbered}
+
+As listas são tratadas com mais detalhes em @thompson-haskell e em @learnyouahaskell. Este capítulo também tem como base o material de @vladimir-tipos.

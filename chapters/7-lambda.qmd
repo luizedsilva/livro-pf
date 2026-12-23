@@ -1,0 +1,285 @@
+# Funções Anônimas {#sec-lambda}
+
+::: {.callout-note title="Objetivos do capítulo"}
+- Escrever funções sem nome, com expressões lambda
+- Usar essas funções com `map`, `filter`, `foldr` e `foldl`
+- Escrever expressões lambda com vários argumentos e com padrões
+- Escolher entre uma expressão lambda, uma seção e uma função com nome
+:::
+
+<!-- Base: slides da Aula 6 (elaborados pelo monitor Felipe Araújo Correia). Corrigido: exemplo do exercício 1, cujos tamanhos seriam [1,1,1]. Novos em relação aos slides: origem no cálculo lambda, extensão do corpo, uso com as dobras, forma curried, padrões que falham, variáveis do contexto, funções que devolvem funções, quando usar cada forma, valores lógicos como funções e parte dos exercícios. -->
+
+No @sec-alta-ordem, passamos funções como argumentos de `map` e `filter`. Muitas vezes, a função passada é pequena e usada uma única vez. Dar um nome a cada uma delas exige inventar nomes e obriga o leitor a procurar a definição em outro lugar. Neste capítulo, vemos como escrever a função **no próprio local em que ela é usada**, sem dar um nome a ela.
+
+## Expressões lambda
+
+Uma **expressão lambda**, ou **função anônima**, é escrita com uma barra invertida, o parâmetro, uma seta e o resultado:
+
+```haskell
+\parametro -> expressao
+```
+
+Compare a função `somaUm`, definida com um nome, e a função anônima equivalente:
+
+```haskell
+somaUm :: Int -> Int
+somaUm x = x + 1
+
+\x -> x + 1
+```
+
+A segunda forma pode ser lida como "a função que recebe `x` e devolve `x + 1`". Ela é uma expressão, como `5` ou `True`, e o seu valor é uma função. Para aplicá-la, basta escrever o argumento à direita, como em qualquer função:
+
+```{.haskell .executavel expressao="(\\x -> x + 1) 5"}
+-- Sem programa: basta digitar as expressões no interpretador.
+```
+
+O cálculo troca o parâmetro pelo argumento no corpo da função, da mesma forma que fazemos com uma equação:
+
+```
+(\x -> x + 1) 5
+= 5 + 1
+= 6
+```
+
+Os parênteses são necessários porque o corpo de uma expressão lambda vai **o mais longe possível** para a direita. Sem eles, `\x -> x + 1 5` seria a função que recebe `x` e devolve `x + 1 5`, e o 5 faria parte do corpo.
+
+::: {.callout-note title="De onde vem o nome"}
+O **cálculo lambda** foi criado pelo matemático Alonzo Church, na década de 1930, para estudar o que pode ser calculado. Nele, tudo é feito com funções, e a função que soma 1 é escrita $\lambda x.\, x + 1$. A barra invertida de Haskell foi escolhida por lembrar a letra grega $\lambda$ (lambda). As linguagens funcionais têm o cálculo lambda como base teórica.
+:::
+
+Uma função com nome e uma expressão lambda são o mesmo tipo de valor. Por isso, também é possível dar um nome a uma expressão lambda:
+
+```{.haskell .executavel programa="anonimas" expressao="somaUm 5"}
+somaUm :: Int -> Int
+somaUm = \x -> x + 1
+```
+
+Esta definição é equivalente a `somaUm x = x + 1`. Na prática, quando a função tem um nome, preferimos a forma com o parâmetro à esquerda do sinal de igual, que é mais fácil de ler.
+
+## Uso com funções de alta ordem
+
+As expressões lambda são mais usadas como argumentos. Suponha que queremos calcular $2x + 1$ para cada número de uma lista. Com uma função auxiliar, escrevemos:
+
+```haskell
+f x = 2*x + 1
+map f [1, 2, 3]
+```
+
+Com uma expressão lambda, a função auxiliar não é necessária:
+
+```{.haskell .executavel expressao="map (\\x -> 2*x + 1) [1, 2, 3]"}
+-- Sem programa: basta digitar as expressões no interpretador.
+```
+
+O mesmo vale para o predicado de `filter`. A expressão abaixo seleciona as palavras com mais de 5 letras:
+
+```{.haskell .executavel expressao="filter (\\s -> length s > 5) [\"ola\", \"haskell\", \"top\"]"}
+-- Sem programa: basta digitar as expressões no interpretador.
+```
+
+Nos dois casos, o parâmetro representa **um elemento** da lista. Em `filter`, `s` é uma palavra, e não a lista de palavras.
+
+## Vários argumentos
+
+Uma expressão lambda pode ter mais de um parâmetro. Eles são escritos antes da seta, separados por espaços:
+
+```{.haskell .executavel expressao="(\\x y -> x + y) 3 4"}
+-- Sem programa: basta digitar as expressões no interpretador.
+```
+
+As funções de dois argumentos são úteis com `zipWith`, `foldr` e `foldl`. No @sec-alta-ordem, contamos os elementos de uma lista com uma função auxiliar `conta`, definida com `where`. Agora ela pode ser escrita no próprio local:
+
+```{.haskell .executavel programa="anonimas" expressao="quantos even [1, 2, 4, 7]"}
+comprimento :: [a] -> Int
+comprimento xs = foldr (\_ n -> n + 1) 0 xs
+
+quantos :: (a -> Bool) -> [a] -> Int
+quantos p xs = foldr (\x n -> if p x then n + 1 else n) 0 xs
+```
+
+A ordem dos parâmetros segue o que cada função espera. Em `foldr`, o primeiro é o elemento, e o segundo, o resultado do restante da lista. Em `foldl`, o acumulador vem primeiro. A função abaixo converte uma lista de algarismos no número correspondente:
+
+```{.haskell .executavel programa="anonimas" expressao="paraNumero [2, 0, 2, 6]"}
+paraNumero :: [Int] -> Int
+paraNumero ds = foldl (\ac d -> 10 * ac + d) 0 ds
+```
+
+Os valores do acumulador são 0, 2, 20, 202 e 2026.
+
+### Um argumento de cada vez
+
+Vimos que uma função de dois argumentos é, na verdade, uma função que recebe o primeiro e devolve outra função, que espera o segundo. Com expressões lambda, isso fica visível. As três definições abaixo são equivalentes:
+
+```haskell
+soma x y = x + y
+soma     = \x y -> x + y
+soma     = \x -> (\y -> x + y)
+```
+
+A última mostra o que acontece na aplicação parcial:
+
+```
+soma 10
+= (\x -> (\y -> x + y)) 10
+= \y -> 10 + y
+```
+
+O resultado é uma função que ainda espera um argumento, ao qual vai somar 10.
+
+## Padrões em expressões lambda
+
+O parâmetro também pode ser um **padrão**. O uso mais comum é com tuplas, para dar nomes aos componentes de um par:
+
+```{.haskell .executavel expressao="map (\\(x, y) -> x + y) [(1, 2), (3, 4)]"}
+-- Sem programa: basta digitar as expressões no interpretador.
+```
+
+Atenção à diferença: `\(x, y) -> x + y` recebe **um** argumento, que é um par, e `\x y -> x + y` recebe **dois** argumentos. A primeira serve para `map` em uma lista de pares, e a segunda, para `zipWith` ou para as dobras.
+
+Com padrões, a função `maiores`, do capítulo anterior, não precisa mais do predicado `adulto`:
+
+```{.haskell .executavel programa="anonimas" expressao="maiores [(\"Ana\", 21), (\"Bruno\", 17), (\"Carla\", 19)]"}
+maiores :: [(String, Int)] -> [String]
+maiores ps = map fst (filter (\(_, idade) -> idade >= 18) ps)
+```
+
+### Padrões que podem falhar
+
+Padrões de listas também são aceitos. A função `\(x:xs) -> x` devolve a cabeça de uma lista:
+
+```{.haskell .executavel expressao="map (\\(x:xs) -> x) [[1, 2], [3, 4]]"}
+-- Sem programa: basta digitar as expressões no interpretador.
+```
+
+Mas esse padrão não casa com a lista vazia. Uma expressão lambda tem **uma única** forma para o parâmetro: não é possível escrever várias equações nem usar guardas depois dos parâmetros. Troque `[3, 4]` por `[]`, no bloco acima, e o cálculo é interrompido por um erro.
+
+Um par sempre casa com `(x, y)`, e por isso esse padrão é seguro. Quando há mais de um caso a tratar, defina uma função com nome, com uma equação para cada caso.
+
+## Usando valores do contexto
+
+O corpo de uma expressão lambda pode usar, além dos seus parâmetros, os nomes que existem no local em que ela foi escrita. Na função abaixo, `a` e `b` são argumentos de `entre`, e `x` é o parâmetro da expressão lambda:
+
+```{.haskell .executavel programa="anonimas" expressao="entre 10 20 [5, 12, 20, 31]"}
+entre :: Int -> Int -> [Int] -> [Int]
+entre a b xs = filter (\x -> x >= a && x <= b) xs
+```
+
+Uma função definida fora de `entre` não teria acesso a `a` e `b`, e seria preciso passá-los como argumentos.
+
+Isso também permite escrever funções que **constroem** outras funções. A função `polinomio` recebe os coeficientes de $ax^2 + bx + c$ e devolve uma função de `x`:
+
+```{.haskell .executavel programa="anonimas" expressao="map (polinomio 1 0 1) [0, 1, 2, 3]"}
+polinomio :: Int -> Int -> Int -> (Int -> Int)
+polinomio a b c = \x -> a*x*x + b*x + c
+```
+
+A expressão `polinomio 1 0 1` é a função $x^2 + 1$, já com os coeficientes fixados. A função devolvida "se lembra" dos valores de `a`, `b` e `c`, mesmo depois de `polinomio` ter terminado. Em outras linguagens, uma função que guarda valores do seu contexto recebe o nome de *closure*, ou fechamento.
+
+A composição, vista no capítulo anterior, pode ser definida da mesma maneira:
+
+```{.haskell .executavel programa="anonimas" expressao="compoe (*2) (+1) 5"}
+compoe :: (b -> c) -> (a -> b) -> (a -> c)
+compoe f g = \x -> f (g x)
+```
+
+### Nomes repetidos
+
+O nome do parâmetro não importa: `\x -> x + 1` e `\n -> n + 1` são a mesma função. Se um parâmetro tiver o mesmo nome de outro que já existe no contexto, vale **o mais interno**:
+
+```
+(\x -> (\x -> x * 2) (x + 1)) 5
+= (\x -> x * 2) (5 + 1)
+= (5 + 1) * 2
+= 12
+```
+
+O programa é aceito, mas é difícil de ler. Use nomes diferentes.
+
+## Qual forma escolher?
+
+Há várias formas de escrever a mesma função. Para somar 1 a cada elemento de uma lista, por exemplo:
+
+```haskell
+map somaUm xs            -- função com nome
+map (\x -> x + 1) xs     -- expressão lambda
+map (+1) xs              -- seção
+```
+
+Algumas orientações ajudam a escolher:
+
+| Situação | Forma indicada |
+|---|---|
+| já existe uma função que faz o que se quer | a própria função |
+| um operador com um dos lados fixo | seção |
+| função curta, usada uma vez | expressão lambda |
+| função usada em mais de um lugar | função com nome |
+| vários casos, ou recursão | função com nome |
+
+Um erro de estilo comum é escrever `map (\x -> length x) xs`. A expressão `\x -> length x` recebe um valor e apenas o entrega a `length`. Ela é igual à própria função `length`, e basta escrever `map length xs`.
+
+A recursão exige um nome porque uma função recursiva precisa se referir a si mesma. Se a função é usada em um único lugar, mas o seu corpo é longo, uma definição local com `where` costuma ser a melhor escolha: um bom nome também serve de explicação.
+
+## Leitura opcional: valores lógicos como funções
+
+No cálculo lambda, só existem funções. Não há números nem valores lógicos, mas eles podem ser **representados** por funções. Um valor lógico serve para escolher entre duas alternativas. Assim, "verdadeiro" pode ser a função que devolve a primeira, e "falso", a que devolve a segunda:
+
+```{.haskell .executavel programa="church" expressao="escolhe verdadeiro \"sim\" \"nao\""}
+verdadeiro :: a -> a -> a
+verdadeiro = \x y -> x
+
+falso :: a -> a -> a
+falso = \x y -> y
+
+escolhe :: (a -> a -> a) -> a -> a -> a
+escolhe = \c x y -> c x y
+```
+
+A função `escolhe` faz o papel do `if`, sem usar nenhum valor do tipo `Bool`. O cálculo é uma sequência de substituições:
+
+```
+escolhe verdadeiro "sim" "nao"
+= verdadeiro "sim" "nao"
+= (\x y -> x) "sim" "nao"
+= "sim"
+```
+
+Ideias parecidas permitem representar números, pares e listas. Church usou essas representações para mostrar que um sistema tão pequeno é capaz de expressar os cálculos feitos por qualquer programa.
+
+## Resumo
+
+- `\x -> e` é a função que recebe `x` e devolve `e`. Ela é um valor e não precisa de nome.
+- O corpo vai o mais longe possível para a direita, e por isso a expressão costuma ficar entre parênteses.
+- `\x y -> e` recebe dois argumentos, e `\(x, y) -> e` recebe um par.
+- Uma expressão lambda tem um único caso, e um padrão que não casa causa erro.
+- O corpo pode usar valores do contexto, o que permite construir e devolver novas funções.
+
+## Exercícios
+
+1. Use `map` e uma expressão lambda para converter uma lista de textos na lista dos seus tamanhos. Por exemplo, `["ola", "haskell", ""]` deve dar `[3,7,0]`. Depois, simplifique a sua resposta.
+2. Use `filter` e uma expressão lambda para obter os números de `[1..50]` que são múltiplos de 3 e de 5 ao mesmo tempo.
+3. Escreva uma função que recebe uma lista do tipo `[(String, Int)]` e devolve apenas os pares cujo texto tem mais de 5 caracteres. Use `filter` e uma expressão lambda.
+4. Dê o valor de cada expressão e confira no interpretador.
+   (a) `(\x -> x * x) 7`
+   (b) `(\x y -> x - y) 10 3`
+   (c) `(\(a, b) -> (b, a)) (1, True)`
+   (d) `(\f x -> f (f x)) (\n -> n * 3) 2`
+5. Escreva cada função como uma expressão lambda.
+   (a) `(>3)`
+   (b) `(2^)`
+   (c) `not . even`
+   (d) `fst`
+6. Reescreva sem expressão lambda, da forma mais simples que conseguir.
+   (a) `map (\x -> x * 10) xs`
+   (b) `filter (\x -> isDigit x) s`
+   (c) `map (\x -> negate (abs x)) xs`
+7. Por que `map (\x y -> x + y) [(1, 2), (3, 4)]` é recusada? Corrija a expressão de modo que o resultado seja `[3,7]`.
+8. Use `foldr` e uma expressão lambda para escrever `map'` e `filter'`, com o mesmo efeito de `map` e `filter`.
+9. Use `foldl` e uma expressão lambda para escrever `inverte`, que inverte uma lista.
+10. Escreva `troca :: (a -> b -> c) -> (b -> a -> c)`, que recebe uma função de dois argumentos e devolve a mesma função com os argumentos trocados. Assim, `troca (-) 3 10` deve dar 7. Qual função do Prelude faz isso?
+11. Escreva `desconto :: Double -> (Double -> Double)`, que recebe uma porcentagem e devolve uma função que aplica esse desconto a um preço. Use-a com `map` em uma lista de preços.
+12. Usando `verdadeiro` e `falso`, da leitura opcional, escreva a função `naoL`, que troca um pelo outro. Dica: use `escolhe` para testar o resultado.
+
+## Leituras complementares {.unnumbered}
+
+As expressões lambda são apresentadas em @learnyouahaskell, no capítulo sobre funções de alta ordem, e em @thompson-haskell, que também discute as funções como valores.

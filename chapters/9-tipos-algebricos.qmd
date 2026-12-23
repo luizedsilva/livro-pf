@@ -1,0 +1,331 @@
+# Tipos Algébricos {#sec-tipos}
+
+::: {.callout-note title="Objetivos do capítulo"}
+- Definir tipos com `data`, com um ou mais construtores
+- Escrever funções sobre esses tipos com casamento de padrão e com `case`
+- Usar registros para dar nomes aos componentes
+- Representar a ausência de um resultado com `Maybe` e erros com `Either`
+- Definir tipos recursivos e as funções que os percorrem
+:::
+
+<!-- Base: exemplos com data das Aulas 7 e 8 (Pessoa como registro, tipo com parâmetro). O restante é novo: enumerações, Figura com dois construtores, case, type e newtype, Maybe, Either, listas próprias, expressões aritméticas e exercícios. As árvores ficam para o capítulo 10. -->
+
+Até o @sec-alta-ordem, representamos tudo com números, caracteres, listas e tuplas. No @sec-classes, criamos os primeiros tipos novos, como `Ponto` e `Data`, com a declaração `data`. Mas ela permite muito mais que agrupar valores: com ela, podemos descrever **alternativas** e estruturas que contêm outras do mesmo tipo. Um bom tipo descreve exatamente os valores que fazem sentido no problema, e os enganos passam a ser encontrados pelo compilador.
+
+## Enumerações
+
+A forma mais simples de um tipo novo é uma lista dos seus valores, separados por barras verticais. A barra é lida como "ou":
+
+```{.haskell .executavel programa="semana" expressao="map fimDeSemana [Sexta, Sabado]"}
+data Dia = Domingo | Segunda | Terca | Quarta
+         | Quinta | Sexta | Sabado
+  deriving (Eq, Ord, Enum, Bounded, Show)
+
+fimDeSemana :: Dia -> Bool
+fimDeSemana Sabado  = True
+fimDeSemana Domingo = True
+fimDeSemana _       = False
+```
+
+`Dia` é o nome do tipo, e `Domingo`, `Segunda` e os demais são os seus **construtores**. Os nomes de tipos e de construtores começam sempre com letra maiúscula. Como os construtores são valores, podem ser usados como padrões, da mesma forma que `True` e `False`. Na verdade, `Bool` é um tipo desses:
+
+```haskell
+data Bool = False | True
+```
+
+No @sec-recursao, representamos os dias por números, e nada impedia que alguém escrevesse o dia 9 ou o dia -1. Com o tipo `Dia`, um dia inválido não pode sequer ser escrito.
+
+Além das classes que já conhecemos, derivamos outras duas, próprias para enumerações:
+
+- **`Enum`** permite usar `succ` (o próximo), `pred` (o anterior) e intervalos, como `[Segunda .. Sexta]`;
+- **`Bounded`** define `minBound` e `maxBound`, o primeiro e o último valor.
+
+A ordem é a da declaração. Assim, `Segunda < Sexta` é `True`, e `[minBound .. maxBound] :: [Dia]` é a lista dos sete dias. Deixe um espaço antes dos dois pontos seguidos: escrita como `[Segunda..Sexta]`, a expressão seria entendida de outra forma, por causa da letra maiúscula.
+
+O sábado não tem sucessor, e `succ Sabado` causa um erro. A função abaixo trata esse caso:
+
+```{.haskell .executavel programa="semana" expressao="map amanha [Sexta, Sabado]"}
+amanha :: Dia -> Dia
+amanha Sabado = Domingo
+amanha d      = succ d
+```
+
+## Construtores com componentes
+
+Cada construtor pode ter os seus próprios componentes. O tipo `Figura` tem duas alternativas: um círculo, com o seu raio, ou um retângulo, com base e altura:
+
+```{.haskell .executavel programa="figuras" expressao="map area [Circulo 1, Retangulo 2 3.5]"}
+data Figura = Circulo Double | Retangulo Double Double
+  deriving (Eq, Show)
+
+area :: Figura -> Double
+area (Circulo r)     = pi * r * r
+area (Retangulo b h) = b * h
+```
+
+A função `area` tem uma equação para cada construtor. O padrão `(Circulo r)` faz duas coisas: verifica se a figura é um círculo e dá o nome `r` ao seu raio. Os parênteses são necessários, pois sem eles `area` receberia dois argumentos.
+
+Um construtor com componentes também é uma **função**. O tipo de `Circulo` é `Double -> Figura`, e o de `Retangulo` é `Double -> Double -> Figura`. Por isso, é possível escrever `map Circulo [1, 2, 3]` para obter uma lista de três círculos.
+
+### Tipo ou classe?
+
+No @sec-classes, as figuras foram representadas por uma classe, com um tipo para cada figura. Agora temos um único tipo com várias alternativas, e círculos e retângulos podem ficar na mesma lista. A escolha depende do que se espera mudar:
+
+- com um **tipo**, é fácil criar uma nova função, como o perímetro. Para acrescentar uma figura, é preciso rever todas as funções;
+- com uma **classe**, é fácil acrescentar uma figura, com a sua instância. Para acrescentar uma operação, é preciso rever todas as instâncias.
+
+Quando as alternativas são conhecidas desde o início, o tipo com vários construtores costuma ser a melhor opção.
+
+### Por que "algébricos"?
+
+Os tipos definidos com `data` são chamados de **tipos algébricos** porque combinam outros tipos com duas operações. As alternativas formam uma **soma**, e os componentes de um construtor, um **produto**. A comparação faz sentido quando contamos os valores. O tipo abaixo tem $2 + 2 \times 2 = 6$ valores:
+
+```haskell
+data T = A Bool | B Bool Bool
+```
+
+## A expressão `case`
+
+Às vezes, queremos usar padrões em um valor que não é argumento da função, mas o resultado de um cálculo. Para isso serve a expressão **`case`**:
+
+```{.haskell .executavel programa="semana" expressao="agenda Sexta"}
+agenda :: Dia -> String
+agenda d = case amanha d of
+  Sabado  -> "amanha tem descanso"
+  Domingo -> "amanha tem descanso"
+  outro   -> "amanha tem aula: " ++ show outro
+```
+
+O valor entre `case` e `of` é comparado com os padrões, de cima para baixo, e o resultado é a expressão à direita da seta do primeiro que casar. Os padrões precisam estar alinhados. A última alternativa usa um nome, que casa com qualquer valor e pode ser usado no resultado.
+
+## Registros
+
+Quando um construtor tem muitos componentes, é difícil lembrar o que cada um significa. Um **registro** dá nomes a eles:
+
+```{.haskell .executavel programa="alunos" expressao="nome ana"}
+data Aluno = Aluno
+  { nome      :: String
+  , matricula :: Int
+  , nota      :: Double
+  } deriving (Eq, Show)
+
+ana :: Aluno
+ana = Aluno { nome = "Ana", matricula = 101, nota = 8.5 }
+```
+
+Cada nome de campo é também uma função, que recebe o registro e devolve o componente. O tipo de `nome`, por exemplo, é `Aluno -> String`. Essas funções combinam bem com `map` e `filter`:
+
+```{.haskell .executavel programa="alunos" expressao="aprovados [ana, Aluno \"Bruno\" 102 4, Aluno \"Carla\" 103 6]"}
+aprovados :: [Aluno] -> [String]
+aprovados as = map nome (filter (\a -> nota a >= 6) as)
+```
+
+Repare que o construtor também pode ser usado da forma comum, com os valores em ordem, como em `Aluno "Bruno" 102 4`.
+
+Para obter uma cópia de um registro com alguns campos modificados, escreva-os entre chaves depois do valor:
+
+```{.haskell .executavel programa="alunos" expressao="bonus 1 ana"}
+bonus :: Double -> Aluno -> Aluno
+bonus b a = a { nota = min 10 (nota a + b) }
+```
+
+O registro original **não é alterado**. Depois de avaliar `bonus 1 ana`, a nota de `ana` continua sendo 8.5. Como em toda função, o resultado é um novo valor.
+
+O nome de um campo não pode ser usado em outra função ou em outro registro do mesmo programa, pois ele já é o nome de uma função.
+
+## `type`, `data` e `newtype`
+
+No @sec-listas, usamos `type` para dar nomes a tipos. É importante não confundir as duas declarações:
+
+- `type Metros = Double` cria um **sinônimo**. `Metros` e `Double` são o mesmo tipo, e os seus valores podem ser misturados;
+- `data Metros = Metros Double` cria um **tipo novo**, diferente de `Double`.
+
+Com dois tipos novos, somar metros com pés por engano passa a ser um erro de tipo:
+
+```{.haskell .executavel programa="medidas" expressao="somaMetros (Metros 10) (paraMetros (Pes 10))"}
+newtype Metros = Metros Double deriving (Eq, Ord, Show)
+newtype Pes    = Pes Double    deriving (Eq, Ord, Show)
+
+somaMetros :: Metros -> Metros -> Metros
+somaMetros (Metros a) (Metros b) = Metros (a + b)
+
+paraMetros :: Pes -> Metros
+paraMetros (Pes p) = Metros (p * 0.3048)
+```
+
+Teste `somaMetros (Metros 10) (Pes 100)` para ver a mensagem de erro.
+
+A declaração **`newtype`** pode ser usada no lugar de `data` quando há exatamente um construtor com um só componente, como aqui. O efeito é o mesmo para quem programa, e o compilador gera um código mais eficiente, sem guardar o construtor na memória.
+
+## Tipos com parâmetros
+
+Um tipo pode ter **parâmetros**, que são variáveis de tipo. O exemplo mais útil está no Prelude:
+
+```haskell
+data Maybe a = Nothing | Just a
+```
+
+Um valor do tipo `Maybe Int` é `Nothing`, que quer dizer "nenhum valor", ou `Just n`, com um número inteiro `n`. `Maybe` sozinho não é um tipo completo: é preciso dizer de que é o valor, como em `Maybe Int` ou `Maybe String`.
+
+### Resultados que podem não existir
+
+Algumas funções não têm resultado para todos os argumentos. A divisão por zero e a cabeça de uma lista vazia interrompem o cálculo com um erro. Com `Maybe`, a possibilidade de não haver resultado aparece **no tipo da função**:
+
+```{.haskell .executavel programa="talvez" expressao="(divide 10 2, divide 10 0)"}
+divide :: Int -> Int -> Maybe Int
+divide _ 0 = Nothing
+divide a b = Just (a `div` b)
+```
+
+Quem usa `divide` não pode esquecer o caso problemático. O resultado é do tipo `Maybe Int`, e não `Int`, e a expressão `divide 10 2 + 1` é recusada. É preciso examinar o resultado e decidir o que fazer em cada caso:
+
+```{.haskell .executavel programa="talvez" expressao="mensagem 10 0"}
+mensagem :: Int -> Int -> String
+mensagem a b = case divide a b of
+  Just q  -> "quociente: " ++ show q
+  Nothing -> "divisao por zero"
+```
+
+A função `lookup`, do Prelude, procura uma chave em uma lista de pares e devolve o valor correspondente. Como a chave pode não existir, o resultado é um `Maybe`. Uma definição possível é:
+
+```{.haskell .executavel programa="talvez" expressao="(procura \"Ana\" idades, procura \"Davi\" idades)"}
+procura :: Eq c => c -> [(c, v)] -> Maybe v
+procura _ [] = Nothing
+procura c ((c', v):resto)
+  | c == c'   = Just v
+  | otherwise = procura c resto
+
+idades :: [(String, Int)]
+idades = [("Ana", 21), ("Bruno", 17), ("Carla", 19)]
+```
+
+Devolver -1 para indicar "não encontrado", como fizemos com os dias inválidos no @sec-recursao, é arriscado: -1 é um número como os outros, e é fácil somá-lo por engano. Com `Nothing`, isso não acontece.
+
+### Erros com explicação
+
+`Nothing` não diz **por que** não há resultado. O tipo **`Either`**, também do Prelude, tem duas alternativas, cada uma com um valor:
+
+```haskell
+data Either a b = Left a | Right b
+```
+
+Por convenção, `Right` guarda o resultado correto (*right*, em inglês, também quer dizer "certo"), e `Left`, a informação sobre o erro:
+
+```{.haskell .executavel programa="talvez" expressao="map validaNota [7.5, -1, 12]"}
+validaNota :: Double -> Either String Double
+validaNota n
+  | n < 0     = Left "nota negativa"
+  | n > 10    = Left "nota maior que 10"
+  | otherwise = Right n
+```
+
+## Tipos recursivos
+
+Um construtor pode ter componentes do **próprio tipo** que está sendo definido. As listas são o exemplo mais conhecido, e podemos definir as nossas:
+
+```{.haskell .executavel programa="lista" expressao="tamanho (Cons 'a' (Cons 'b' Vazia))"}
+data Lista a = Vazia | Cons a (Lista a)
+  deriving (Eq, Show)
+
+tamanho :: Lista a -> Int
+tamanho Vazia       = 0
+tamanho (Cons _ xs) = 1 + tamanho xs
+```
+
+Uma lista é vazia ou tem um elemento seguido de **outra lista**. É a mesma estrutura das listas de Haskell, em que `Vazia` é escrita como `[]`, e `Cons x xs`, como `x : xs`.
+
+A função `tamanho` tem a mesma forma do tipo: uma equação para cada construtor e uma chamada recursiva onde o tipo é recursivo. Essa correspondência é a principal orientação deste capítulo: **a definição do tipo mostra como escrever as funções sobre ele**.
+
+### Expressões aritméticas
+
+Um tipo recursivo pode ter mais de um componente do próprio tipo. O tipo `Expr` representa expressões com números, somas e multiplicações:
+
+```{.haskell .executavel programa="expressoes" expressao="avalia exemplo"}
+data Expr = Const Int
+          | Soma Expr Expr
+          | Mult Expr Expr
+  deriving (Eq, Show)
+
+-- 2 + 3 * 4
+exemplo :: Expr
+exemplo = Soma (Const 2) (Mult (Const 3) (Const 4))
+
+avalia :: Expr -> Int
+avalia (Const n)  = n
+avalia (Soma a b) = avalia a + avalia b
+avalia (Mult a b) = avalia a * avalia b
+```
+
+O valor `exemplo` não é o número 14, mas uma **descrição** do cálculo $2 + 3 \times 4$. A função `avalia` faz o cálculo: para avaliar uma soma, avalia as duas partes e soma os resultados.
+
+```
+avalia (Soma (Const 2) (Mult (Const 3) (Const 4)))
+= avalia (Const 2) + avalia (Mult (Const 3) (Const 4))
+= 2 + (avalia (Const 3) * avalia (Const 4))
+= 2 + (3 * 4)
+= 14
+```
+
+A vantagem de ter a expressão como um valor é que podemos fazer outras coisas com ela além de avaliá-la, como mostrá-la na notação usual:
+
+```{.haskell .executavel programa="expressoes" expressao="mostra exemplo"}
+mostra :: Expr -> String
+mostra (Const n)  = show n
+mostra (Soma a b) = "(" ++ mostra a ++ " + " ++ mostra b ++ ")"
+mostra (Mult a b) = "(" ++ mostra a ++ " * " ++ mostra b ++ ")"
+```
+
+Ou simplificá-la, eliminando somas com zero e multiplicações por um:
+
+```{.haskell .executavel programa="expressoes" expressao="mostra (simplifica (Soma (Mult (Const 1) (Const 7)) (Const 0)))"}
+simplifica :: Expr -> Expr
+simplifica (Const n)  = Const n
+simplifica (Soma a b) = case (simplifica a, simplifica b) of
+  (Const 0, y) -> y
+  (x, Const 0) -> x
+  (x, y)       -> Soma x y
+simplifica (Mult a b) = case (simplifica a, simplifica b) of
+  (Const 1, y) -> y
+  (x, Const 1) -> x
+  (x, y)       -> Mult x y
+```
+
+Primeiro simplificamos as duas partes, e só depois verificamos se uma delas é 0 ou 1. Assim, uma simplificação interna pode dar origem a outra, mais externa. Os compiladores trabalham dessa forma: representam o programa por um tipo recursivo e o transformam com funções como estas. Essa é uma das áreas em que Haskell é mais usada.
+
+O tipo `Expr` tem o formato de uma **árvore**, com os números nas pontas. As árvores são o assunto do próximo capítulo.
+
+## Resumo
+
+- `data` cria um tipo novo. As alternativas são separadas por `|`, e cada construtor pode ter componentes.
+- As funções sobre um tipo têm, em geral, uma equação para cada construtor. `case` permite usar padrões dentro de uma expressão.
+- Um registro dá nomes aos componentes. Modificar um campo cria um novo valor.
+- `type` cria um sinônimo, e `data` e `newtype`, um tipo diferente.
+- `Maybe` representa um resultado que pode não existir, e `Either`, um resultado ou uma explicação do erro.
+- Um tipo recursivo tem componentes do próprio tipo, e as funções sobre ele são recursivas nos mesmos lugares.
+
+## Exercícios
+
+1. Defina o tipo `Naipe`, com os quatro naipes do baralho, e o tipo `Cor`, com `Vermelho` e `Preto`. Escreva a função `cor :: Naipe -> Cor`.
+2. Quantos valores tem cada tipo?
+   (a) `data A = A1 | A2 Bool`
+   (b) `data B = B Bool Dia`
+   (c) `Maybe Bool`
+   (d) `Either Bool Dia`
+3. Escreva `ontem :: Dia -> Dia` e `depois :: Int -> Dia -> Dia`, que devolve o dia da semana após uma quantidade de dias.
+4. Acrescente ao tipo `Figura` um construtor para triângulos, dados pelos três lados. Atualize `area` e escreva `perimetro`.
+5. Escreva `maiorFigura :: [Figura] -> Maybe Figura`, que devolve a figura de maior área. O que ela deve devolver para a lista vazia?
+6. Usando o tipo `Aluno`, escreva:
+   (a) `media :: [Aluno] -> Maybe Double`, com a média das notas
+   (b) `melhorAluno :: [Aluno] -> Maybe String`, com o nome do aluno de maior nota
+   (c) `corrige :: Int -> Double -> [Aluno] -> [Aluno]`, que muda a nota do aluno que tem a matrícula dada
+7. Escreva `cabeca :: [a] -> Maybe a` e `ultimo :: [a] -> Maybe a`, que funcionam também para a lista vazia.
+8. Escreva `somaTalvez :: Maybe Int -> Maybe Int -> Maybe Int`, que soma os dois números, se ambos existirem.
+9. Escreva `raizes :: Double -> Double -> Double -> Either String (Double, Double)`, que calcula as raízes de $ax^2 + bx + c$. Trate o caso em que $a$ é zero e o caso em que não há raízes reais.
+10. Escreva `paraLista :: Lista a -> [a]` e `deLista :: [a] -> Lista a`, que convertem entre as duas representações. Depois, escreva `mapLista`, com o mesmo efeito de `map` para o tipo `Lista`.
+11. Acrescente a subtração ao tipo `Expr` e atualize as três funções. Em `simplifica`, trate também a multiplicação por zero.
+12. Acrescente a divisão inteira ao tipo `Expr`. Mude o tipo de `avalia` para `Expr -> Maybe Int`, de modo que uma divisão por zero, em qualquer parte da expressão, dê `Nothing`.
+13. Acrescente ao tipo `Expr` o construtor `Var String`, para variáveis. Escreva `avaliaCom :: [(String, Int)] -> Expr -> Maybe Int`, que recebe os valores das variáveis. Dica: use `lookup`.
+
+## Leituras complementares {.unnumbered}
+
+Os tipos algébricos são tratados por @thompson-haskell, com muitos exemplos de tipos recursivos. Em @learnyouahaskell, há um capítulo sobre a criação de tipos e classes, que inclui registros e tipos com parâmetros.

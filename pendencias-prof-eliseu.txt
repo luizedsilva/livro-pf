@@ -1,0 +1,195 @@
+LIVRO DE PROGRAMAÇÃO FUNCIONAL COM HASKELL
+Pendências para tratar com o Prof. Eliseu César Miguel
+Atualizado em 23/12/2026
+
+
+1. DECISÕES SOBRE O LIVRO
+-------------------------------------------------------------------------------
+[ ] Título. Provisório: "Programação Funcional com Haskell - Uma abordagem
+    interativa" (segue o do livro de Prolog).
+[ ] Autoria: Eliseu César Miguel (autor) e Luiz Eduardo da Silva (coautor).
+    Conferir como cada nome deve aparecer.
+[ ] Licença. O livro de Prolog usa CC BY-NC-SA 4.0. Usar a mesma? Enquanto não
+    for decidida, o livro não declara licença.
+[ ] Endereço do site e do repositório (o de Prolog está em
+    luizedsilva.github.io/livro-pl).
+[ ] Capa, dedicatória e texto "Sobre os autores".
+[ ] Capítulos novos, sem slides correspondentes. Sugestões: compreensão de
+    listas, avaliação preguiçosa, Maybe e Either, entrada e saída, mônadas.
+[ ] Idioma dos nomes nos programas. Os slides usam nomes em inglês (square, maxi,
+    allEqual) e em português (membro, vendas). O livro mantém os dos slides, e as
+    funções novas têm nomes em português. Padronizar?
+[ ] Fazer também slides em Quarto por capítulo, como no livro de Prolog?
+
+
+2. FONTES, CRÉDITOS E PERMISSÕES (resolver antes de publicar)
+-------------------------------------------------------------------------------
+[ ] Os slides citam como fonte o material de Vladimir Oliveira Di Iorio
+    (DPI-UFV): "Introdução à Linguagem Funcional Haskell" e "Tipos Básicos e
+    Programas Simples em Haskell". Definir o que foi aproveitado dele, se é
+    preciso pedir permissão e como citar.
+[ ] Os agradecimentos dizem que as apresentações foram elaboradas por monitores:
+      Aulas 1 a 6 e Aula 7 (main.tex) .. Felipe Araújo Correia
+      Aula 7 (classes.tex) ............. Marcos Vyctor Fonseca Galupo
+      Aula 8 ........................... os dois
+    Definir como creditá-los e se é preciso autorização.
+[ ] A Aula 8 cita também Rodrigo Geraldo Ribeiro (github.com/rodrigogribeiro).
+[ ] Os exemplos de vendas (sales, totalSales, maxSales) e outros parecem vir do
+    livro de Simon Thompson, "Haskell: the Craft of Functional Programming".
+    Conferir e citar, ou trocar os exemplos.
+[ ] Completar as referências (.bib): faltam o ano nos textos do Vladimir e o ano
+    e a editora em "Learn You a Haskell".
+
+
+3. HASKELL NO LIVRO ONLINE
+-------------------------------------------------------------------------------
+Escolhido: MicroHs (Apache 2.0), compilador Haskell que roda no navegador do
+leitor, sem instalar nada. São cerca de 1,5 MB, hospedados no próprio livro.
+Alternativas descartadas como motor principal: GHC completo no navegador (50 MB
+ou mais) e só o play.haskell.org (servidor de terceiros, com limite de uso).
+
+Limitações a considerar ao escrever os exemplos:
+  - não tem Data.Map (nem outras bibliotecas fora do pacote base);
+  - recursão muito funda esgota a pilha: foldr com 5 mil elementos funciona, com
+    100 mil não;
+  - Int tem 32 bits (máximo 2147483647), e não 64 como no GHC atual. Fatoriais e
+    potências grandes dão resultados diferentes; nesses casos, usar Integer;
+  - :type "abc" responde IsString a => a, e não String;
+  - as mensagens de erro são mais curtas que as do GHC;
+  - cada execução para após 10 segundos.
+Para esses casos há o botão "Rodar no GHC", que envia o programa do leitor ao
+play.haskell.org.
+[ ] Vocês concordam com esse botão, já que o código vai para um servidor externo?
+
+[ ] Hugs: a Aula 1 ensina o Hugs, que não é mais mantido. O capítulo 1 foi escrito
+    com o GHC/GHCi no lugar dele. Vocês concordam?
+
+
+4. CORREÇÕES NOS SLIDES
+-------------------------------------------------------------------------------
+(*) conferido executando no GHC 9.8.4
+
+Aula 1
+  - Avaliação de allEqual (square 3) answer (square 2): na terceira linha está
+    "((3*3) = 42)"; o certo é "==".
+  - Hugs: "?q abandona o interpretador"; o comando é ":q".
+
+Aula 2
+  - Operadores de comparação: a igualdade aparece como "="; o certo é "==".
+  - "O valor máximo de Int é 2147483647" vale para 32 bits. No GHC de 64 bits é
+    9223372036854775807.
+  - A segunda definição de sales, x `mod` 5 + (x + 10) `mod` 7, dá 9 para o dia 3
+    e 3 para o dia 0, e não 25 e 12, que são da primeira definição. (*)
+
+Aula 3
+  - "[]:[1,2] = [[],[1,2]]" é erro de tipo. O certo é [] : [[1,2]]. (*)
+  - "[sum,product] :: [Int -> Int]": o tipo é [[Int] -> Int], pois as duas funções
+    recebem uma lista. (*)
+  - "1:[2,3] /= [1]++[2,3]": os dois valores são iguais. Melhor dizer que a
+    expressão muda, mas o resultado é o mesmo. (*)
+
+Aula 5
+  - Na definição de fold, a segunda equação usa o nome fold1.
+  - "foldr processa a lista da direita para a esquerda": impreciso. Ele associa à
+    direita, mas começa pelo início e funciona até com listas infinitas. (*)
+
+Aula 6
+  - Exercício 1: o exemplo ["a", "b", "c"] -> [1, 2, 3] está errado. Os tamanhos
+    são [1, 1, 1]. No livro, o exemplo é ["ola", "haskell", ""] -> [3, 7, 0].
+
+Aula 7 (classes.tex)
+  - Há um texto perdido, "aaaaaaaaaaaaaaaa", no slide "Classe Eq e a sua
+    importância", e "monomórficass" em um título.
+  - "tresNumeroIguais :: Eq => t -> ..." deve ser "Eq t => t -> ...". (*)
+  - Os tipos de (==), (<) e show estão sem as classes: Eq t =>, Ord t =>, Show t =>.
+  - "maximum, minimum, sort e group dependem de Ord": group só precisa de Eq. (*)
+  - "Funções sem cabeçalho podem não garantir a segurança de tipo": não é o caso em
+    Haskell. O tipo é descoberto pelo compilador, com as classes necessárias, e o
+    uso incorreto é recusado do mesmo jeito. (*) O livro dá outras razões para
+    escrever o tipo (documentação, local do erro, restrição do uso).
+  - Pessoa deriva Eq (nome e idade), mas a instância de Ord compara só o nome. Com
+    isso, compare pode dar EQ para pessoas diferentes. No livro, Pessoa deriva Ord,
+    e a ordenação por um só campo é feita com sortBy.
+
+Aula 7 (main.tex)
+  - instance Ord Produto não compila sem instance Eq Produto. (*)
+  - "Ordem de derivação importa (Ord requer Eq)": é preciso derivar as duas, mas a
+    ordem na lista do deriving não importa. (*)
+  - Produto: a ordem usa só o preço. Para concordar com a igualdade, como pede o
+    próprio slide, Eq também deve usar só o preço. Foi assim que ficou no livro.
+
+Aula 8
+  - No segundo slide da definição da árvore, "Deriving" deve ser "deriving".
+  - Leaf x e Node x Empty Empty representam a mesma árvore, mas são diferentes para
+    (==). Sugestão: retirar Leaf e ficar com Empty e Node.
+
+Geral
+  - A Aula 7 tem duas apresentações sobre o mesmo assunto (main.tex e classes.tex).
+    O livro deve juntá-las em um só capítulo.
+
+
+5. PARA REVISAR
+-------------------------------------------------------------------------------
+[ ] Capítulo 1, "Introdução à Programação Funcional" (chapters/1-introducao.qmd),
+    escrito a partir da Aula 1. A avaliação passo a passo ficou para o capítulo 2.
+    Além dos slides, ele traz: comparação com a programação imperativa, aplicação
+    de funções sem parênteses, indentação, if/then/else, leitura de mensagens de
+    erro e os exercícios.
+[ ] Capítulo 2, "Avaliação de Expressões" (chapters/2-avaliacao.qmd), escrito a
+    partir da Aula 1. Além dos slides, ele traz: precedência de operadores,
+    avaliação preguiçosa, where, raciocínio com equações e os exercícios. O slide
+    "A ordem de avaliação NÃO importa" ganhou uma ressalva: a ordem não muda o
+    valor, mas pode mudar o trabalho feito e se o cálculo termina.
+[ ] Capítulo 3, "Números Inteiros e Recursão" (chapters/3-inteiros-recursao.qmd),
+    escrito a partir da Aula 2, com as correções da seção 4. Além dos slides, ele
+    traz: limites de Int, divisão com negativos, fatorial, recursão que não termina,
+    mdc, conversão com fromIntegral, prova por indução e exercícios a mais.
+    O exemplo das vendas (sales) foi mantido; ver a seção 2 sobre a origem dele.
+[ ] Capítulo 4, "Booleanos e Caracteres" (chapters/4-bool-char.qmd), escrito a
+    partir da Aula 4. No livro ele vem antes das listas; nas aulas, vem depois. Os
+    exercícios da Aula 4, que usam listas e tuplas, foram para o capítulo 5
+    (exercícios 10 e 13 a 16). Manter essa ordem? Além dos slides, ele traz:
+    tabelas-verdade, definição de && por padrões, leis de De Morgan, ano bissexto,
+    conversões com ord e chr, cifra de César e exercícios novos.
+[ ] Capítulo 6, "Funções de Alta Ordem" (chapters/6-alta-ordem.qmd), escrito a
+    partir da Aula 5, com as correções de fold e foldr. Além dos slides, ele traz:
+    aplicação parcial e seções, comparação entre foldr e foldl com a subtração,
+    listas infinitas, composição, outras funções do Prelude e exercícios a mais.
+[ ] Capítulo 7, "Funções Anônimas" (chapters/7-lambda.qmd), escrito a partir da
+    Aula 6. Além dos slides, ele traz: origem no cálculo lambda, uso com as dobras,
+    forma curried, padrões que falham, valores do contexto, quando usar cada forma e
+    exercícios a mais. Há uma seção opcional sobre valores lógicos como funções
+    (codificação de Church): manter?
+[ ] Capítulo 8, "Polimorfismo e Classes de Tipos" (chapters/8-classes.qmd), escrito
+    a partir das duas apresentações da Aula 7. Ele usa data em sua forma mais
+    simples, explicada em um parágrafo; os detalhes (registros, vários construtores)
+    ficam para o capítulo 9. Seria melhor inverter a ordem dos dois capítulos? Além
+    dos slides, ele traz: instâncias com contexto, classes numéricas, ordem derivada
+    em datas, sortBy, criação de uma classe e exercícios.
+[ ] Capítulo 9, "Tipos Algébricos" (chapters/9-tipos-algebricos.qmd). Quase todo novo:
+    os slides só usam data dentro das Aulas 7 e 8, sem uma apresentação própria.
+    Conferir com atenção se o conteúdo cabe na disciplina: enumerações, tipos com
+    vários construtores, case, registros, type e newtype, Maybe, Either, tipos
+    recursivos e um avaliador de expressões aritméticas.
+[ ] Capítulo 10, "Árvores" (chapters/10-arvores.qmd), escrito a partir da Aula 8.
+    - O tipo Tree ficou só com Empty e Node, sem Leaf (ver a seção 4). Uma nota no
+      capítulo explica o motivo. Aprovar, pois muda a definição usada em aula.
+    - A inserção, que nos slides é exercício proposto, está resolvida no texto.
+      Manter assim ou voltar a deixá-la como exercício?
+    - Além dos slides, ele traz: altura e tamanho, mapTree, desenho da árvore em
+      texto, busca, ordenação, remoção, eficiência, foldTree, árvores com muitos
+      filhos e 14 exercícios.
+[ ] Apêndice A, "O Ambiente GHC" (chapters/a-ambiente.qmd), novo. Substitui a parte
+    da Aula 1 sobre o Hugs: instalação com o GHCup, editor, GHCi, compilação com
+    main e um exemplo mínimo com getLine. A instalação foi conferida na página
+    oficial, mas não foi testada em um computador. Seguir os passos em uma máquina
+    do laboratório (Linux e Windows). As sessões do GHCi que aparecem no apêndice
+    também precisam ser conferidas.
+[ ] Apêndice B, "Referência Rápida" (chapters/b-referencia-rapida.qmd), novo: sintaxe,
+    tipos, funções do Prelude, classes e mensagens de erro. Ver se falta algo.
+[ ] Conferir no GHCi instalado as telas mostradas no capítulo 1.
+[ ] Capítulo 5, "Listas e Tuplas" (chapters/5-listas.qmd), escrito como modelo a
+    partir da Aula 3. Aprovar o tom, a profundidade e a divisão do texto antes dos
+    demais capítulos. Além dos slides, ele traz: comprimento e concatenação
+    definidos por recursão, inversão com acumulador, ordenação por inserção, zip,
+    e exercícios a mais.

@@ -1,0 +1,202 @@
+# O Ambiente GHC {#sec-ambiente}
+
+<!-- Base: novo; substitui a parte da Aula 1 sobre o Hugs. Instalação conferida em https://www.haskell.org/ghcup/ em dezembro de 2026. As telas do GHCi não foram copiadas de uma sessão real: conferir (ver pendencias-prof-eliseu.txt). -->
+
+Para acompanhar o livro, não é preciso instalar nada: os programas podem ser executados na versão online. Mas, para escrever os seus próprios programas, trabalhar sem conexão ou ler dados do teclado, é melhor ter o Haskell no computador. Este apêndice explica como instalar o compilador GHC, usar o interpretador GHCi e compilar um programa.
+
+## Instalação
+
+A forma recomendada de instalar o Haskell é o **GHCup**, um instalador que funciona em Linux, macOS e Windows. Ele instala:
+
+- o **GHC**, o compilador, que inclui o interpretador **GHCi**;
+- o **cabal** e, se for escolhido, o **stack**, usados para organizar projetos maiores e obter bibliotecas;
+- se for escolhido, o **HLS** (*Haskell Language Server*), que dá suporte aos editores de texto.
+
+A página oficial, <https://www.haskell.org/ghcup/>, tem as instruções atualizadas. Consulte-a antes de começar, pois os detalhes podem mudar.
+
+### Linux e macOS
+
+Abra um terminal e execute, com o seu usuário comum (não como administrador), o comando indicado na página do GHCup:
+
+```bash
+curl --proto '=https' --tlsv1.2 -sSf https://get-ghcup.haskell.org \
+  | sh
+```
+
+O instalador faz algumas perguntas. As respostas sugeridas servem para a maioria dos casos. Vale a pena responder "sim" quando ele perguntar:
+
+- se deve acrescentar o Haskell à variável `PATH`, para que os comandos sejam encontrados pelo terminal;
+- se deve instalar o HLS, caso você pretenda usar um editor como o VS Code.
+
+O instalador também informa os pacotes do sistema que são necessários e que talvez precisem ser instalados antes. A instalação baixa muitos arquivos e pode demorar. No fim, feche o terminal e abra outro.
+
+### Windows
+
+Na página do GHCup, copie o comando da seção para Windows e execute-o em uma janela do **PowerShell**, também sem privilégios de administrador. O comando é longo, e é melhor copiá-lo da página que digitá-lo. As perguntas são as mesmas. No fim, abra uma nova janela do PowerShell.
+
+### Verificando a instalação
+
+No terminal, peça a versão do compilador:
+
+```bash
+ghc --version
+```
+
+Se a resposta for o número da versão, está tudo pronto. Os exemplos deste livro foram testados com o GHC 9.8.4, mas não dependem dessa versão. Se o comando não for encontrado, abra um novo terminal. Se o problema continuar, o Haskell provavelmente não foi acrescentado ao `PATH`: execute o instalador outra vez, o que pode ser feito sem perigo, e responda "sim" a essa pergunta.
+
+## Editor de textos
+
+Os programas em Haskell são arquivos de texto comuns, com a extensão `.hs`. Qualquer editor de textos serve, mas não use um processador de textos, como o Word.
+
+Uma opção popular é o **VS Code**, com a extensão **Haskell** (identificador `haskell.haskell`). Com o HLS instalado, o editor mostra o tipo de cada função e aponta os erros enquanto você digita.
+
+Qualquer que seja o editor, configure a tecla Tab para inserir **espaços**. O alinhamento das linhas faz parte da sintaxe de Haskell, e caracteres de tabulação costumam causar erros difíceis de perceber.
+
+## Usando o GHCi
+
+O ciclo de trabalho mais comum usa duas janelas lado a lado: o editor, com o programa, e o terminal, com o GHCi.
+
+1. Crie uma pasta para os seus programas e abra o terminal nela.
+2. No editor, escreva o programa e salve-o, por exemplo, como `dobros.hs`.
+3. No terminal, inicie o interpretador com o arquivo: `ghci dobros.hs`.
+4. Avalie expressões para testar as funções.
+5. Corrija o programa no editor, salve e digite `:r` no GHCi. Volte ao passo 4.
+
+Uma sessão tem esta aparência:
+
+```
+$ ghci dobros.hs
+GHCi, version 9.8.4: https://www.haskell.org/ghc/  :? for help
+[1 of 1] Compiling Main             ( dobros.hs, interpreted )
+Ok, one module loaded.
+ghci> dobro 21
+42
+ghci> :type dobro
+dobro :: Int -> Int
+ghci> :quit
+Leaving GHCi.
+```
+
+### Comandos
+
+Os comandos do GHCi começam com dois pontos e podem ser abreviados:
+
+| Comando | Abreviação | O que faz |
+|:-------------------|:-----------|:-----------------------------------|
+| `:load arquivo` | `:l` | carrega um programa |
+| `:reload` | `:r` | carrega de novo, após uma alteração |
+| `:type expressão` | `:t` | mostra o tipo de uma expressão |
+| `:info nome` | `:i` | mostra informações sobre um nome, um tipo ou uma classe |
+| `:browse` | `:bro` | lista as definições do programa carregado |
+| `:cd pasta` | | muda a pasta de trabalho |
+| `:set -Wall` | | liga os avisos sobre problemas no programa |
+| `:help` | `:?` | lista todos os comandos |
+| `:quit` | `:q` | encerra |
+
+O comando `:info` é útil para estudar as classes. Para uma classe, como em `:info Ord`, ele mostra os métodos e as instâncias. Para um operador, como em `:info (++)`, mostra também a precedência.
+
+Alguns recursos poupam tempo:
+
+- as setas para cima e para baixo percorrem as expressões já digitadas;
+- a tecla Tab completa nomes de funções e de arquivos;
+- o nome `it` guarda o valor da última expressão avaliada;
+- Ctrl+C interrompe um cálculo que não termina.
+
+### Definições no próprio GHCi
+
+Também é possível definir funções diretamente no interpretador. Definições de mais de uma linha ficam entre `:{` e `:}`:
+
+```
+ghci> triplo x = 3 * x
+ghci> triplo 5
+15
+ghci> :{
+ghci| fatorial 0 = 1
+ghci| fatorial n = n * fatorial (n - 1)
+ghci| :}
+ghci> fatorial 5
+120
+```
+
+Isso serve para testes rápidos. Essas definições se perdem quando o GHCi é encerrado, e também quando um programa é carregado. Tudo o que você quiser guardar deve estar em um arquivo.
+
+## Compilando um programa {#sec-compilar}
+
+O GHCi é prático para estudar e testar. Para obter um **programa executável**, que funciona sozinho, usamos o compilador. Para isso, o programa precisa de um ponto de partida, a definição `main`:
+
+```{.haskell .executavel programa="dobros" expressao="main"}
+dobro :: Int -> Int
+dobro x = 2 * x
+
+main :: IO ()
+main = do
+  putStrLn "Tabela de dobros"
+  print (map dobro [1 .. 5])
+```
+
+O tipo `IO ()` indica uma **ação**, isto é, algo que interage com o mundo exterior, como mostrar um texto na tela. A palavra `do` coloca ações em sequência. A ação `putStrLn` mostra um texto, e `print` mostra qualquer valor da classe `Show`.
+
+Se o programa estiver no arquivo `dobros.hs`, estes comandos o compilam e o executam:
+
+```bash
+ghc dobros.hs
+```
+
+```bash
+./dobros
+```
+
+No Windows, o executável se chama `dobros.exe`. Para executar um programa sem gerar outros arquivos, use `runghc dobros.hs`.
+
+### Lendo do teclado
+
+A ação `getLine` lê uma linha digitada. Dentro de um `do`, a seta `<-` dá um nome ao valor lido:
+
+```haskell
+saudacao :: String -> String
+saudacao nome = "Ola, " ++ nome ++ "!"
+
+main :: IO ()
+main = do
+  putStrLn "Qual e o seu nome?"
+  nome <- getLine
+  putStrLn (saudacao nome)
+```
+
+Repare na divisão: `saudacao` é uma função comum, fácil de testar, e só `main` lida com o teclado e a tela. Essa separação é uma boa prática em Haskell. A entrada e a saída são um assunto extenso, e aqui ficamos com o mínimo necessário para compilar um programa.
+
+::: {.content-visible when-format="html:js"}
+Este programa não pode ser executado na página, que não lê dados do teclado. Teste-o no seu computador.
+:::
+
+## Haskell sem instalação
+
+O **Haskell Playground**, em <https://play.haskell.org>, compila e executa programas em um servidor, a partir do navegador. Ele usa o GHC, e o programa deve ter uma definição `main`. Os programas não podem ler do teclado.
+
+::: {.content-visible when-format="html:js"}
+Os blocos executáveis deste livro oferecem as duas possibilidades:
+
+- **Executar** usa o interpretador MicroHs, que funciona dentro da própria página, sem enviar nada pela internet;
+- **Rodar no GHC** envia o programa e a expressão ao Haskell Playground e mostra a resposta do GHC. Não inclua dados pessoais no código.
+
+O interpretador da página aceita todos os programas do livro, com algumas diferenças em relação ao GHC:
+
+- o tipo `Int` tem 32 bits, e não 64;
+- uma recursão com muitos milhares de passos pode esgotar a pilha;
+- cada execução é interrompida após 10 segundos;
+- alguns módulos, como `Data.Map`, não estão disponíveis;
+- os tipos mostrados por `:type` podem ter variáveis com outros nomes.
+:::
+
+## Problemas comuns
+
+| Situação | O que verificar |
+|:------------------------------|:--------------------------------------------|
+| `ghc` não é encontrado | abra outro terminal; confira se o GHCup está no `PATH` |
+| `:load` não encontra o arquivo | o terminal deve estar na pasta do arquivo; use `:cd` para mudar |
+| a alteração não teve efeito | salve o arquivo e use `:r` |
+| `Variable not in scope` após um erro | se o programa tem erro, nenhuma função nova é carregada; corrija-o e use `:r` |
+| o cálculo não termina | Ctrl+C interrompe |
+| letras acentuadas aparecem como números | use `putStrLn`, como explicado no @sec-bool-char |
+
+As mensagens de erro do GHC são explicadas no @sec-referencia.

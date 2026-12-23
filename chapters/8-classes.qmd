@@ -1,0 +1,370 @@
+# Polimorfismo e Classes de Tipos {#sec-classes}
+
+::: {.callout-note title="Objetivos do capítulo"}
+- Distinguir funções monomórficas, polimórficas e sobrecarregadas
+- Ler e escrever tipos com restrições de classe, como `Eq a =>`
+- Tornar um tipo novo instância de `Eq`, `Ord` e `Show`
+- Decidir entre a derivação automática e uma instância escrita à mão
+:::
+
+<!-- Base: slides da Aula 7 (classes.tex, de Marcos Vyctor Fonseca Galupo, e main.tex, de Felipe Araújo Correia), reunidos. Corrigidos: contexto Eq t => em tresIguais, classes nos tipos de (==), (<) e show, instância de Eq que faltava em Produto, ordem no deriving, vantagens de escrever o tipo e instância de Ord de Pessoa incompatível com Eq. Novos em relação aos slides: apresentação breve de data, instâncias com contexto, classes numéricas, ordem derivada em datas, sortBy, classe própria e parte dos exercícios. Registros ficam para o capítulo 9. -->
+
+Algumas funções servem para um único tipo, e outras, para qualquer um. Há ainda um terceiro grupo: a igualdade, por exemplo, serve para números, caracteres e listas, mas é calculada de modo diferente em cada caso, e não existe para todos os tipos. Neste capítulo, vemos como Haskell organiza esse terceiro grupo, com as **classes de tipos**, e como fazer com que os nossos próprios tipos participem delas.
+
+## Três grupos de funções
+
+### Funções monomórficas
+
+Uma função **monomórfica** trabalha com um só tipo. É o caso de `maiuscula`, do @sec-bool-char, do tipo `Char -> Char`. A sua definição usa `ord` e `chr`, que só existem para caracteres, e não faria sentido aplicá-la a um número.
+
+### Funções polimórficas
+
+Uma função **polimórfica** trabalha com vários tipos, e a sua definição é a **mesma** para todos. O exemplo mais conhecido é o comprimento de uma lista:
+
+```{.haskell .executavel programa="grupos" expressao="(comprimento [True, False], comprimento \"haskell\")"}
+comprimento :: [t] -> Int
+comprimento []     = 0
+comprimento (_:xs) = 1 + comprimento xs
+```
+
+A variável de tipo `t` pode ser trocada por qualquer tipo: `Bool`, `Char`, `[Int]` e assim por diante. Isso é possível porque a função nunca examina os elementos, apenas os conta.
+
+### Funções sobrecarregadas
+
+Considere agora a igualdade. Ela é usada com vários tipos, mas não pode ter uma só definição para todos:
+
+- dois números são iguais quando têm o mesmo valor;
+- duas listas são iguais quando têm os mesmos elementos, na mesma ordem;
+- duas funções não podem ser comparadas, porque seria preciso testar todos os argumentos possíveis.
+
+Uma função que serve para mais de um tipo, com uma **definição diferente para cada um**, é chamada de **sobrecarregada** (em inglês, *overloaded*). O operador `==`, o operador `<` e a função `show`, que converte um valor em texto, são sobrecarregados. Os seus tipos têm uma parte nova, antes da seta `=>`:
+
+```haskell
+(==) :: Eq a => a -> a -> Bool
+(<)  :: Ord a => a -> a -> Bool
+show :: Show a => a -> String
+```
+
+O primeiro tipo é lido assim: "para todo tipo `a` **que pertença à classe `Eq`**, `==` recebe dois valores do tipo `a` e devolve um `Bool`". A parte `Eq a` é uma **restrição**, também chamada de contexto. Os dois lados precisam ser do mesmo tipo: `3 == 'a'` é recusada.
+
+## Classes e instâncias
+
+Uma **classe de tipos** é um conjunto de tipos que têm certas operações em comum. A declaração da classe diz quais são essas operações, chamadas de **métodos**, e os seus tipos. Esta é a classe `Eq`, do Prelude, em forma simplificada:
+
+```haskell
+class Eq a where
+  (==) :: a -> a -> Bool
+  (/=) :: a -> a -> Bool
+  x /= y = not (x == y)
+```
+
+A última linha é uma **definição padrão**: se um tipo não disser como calcular `/=`, será usada a negação de `==`.
+
+Um tipo que pertence à classe é uma **instância** dela. Para cada instância, é preciso dizer como os métodos são calculados. Os tipos `Int`, `Integer`, `Double`, `Char` e `Bool` já são instâncias de `Eq`, assim como as listas e as tuplas cujos componentes podem ser comparados.
+
+::: {.callout-warning title="Classe não é o mesmo que em Java"}
+Quem conhece orientação a objetos deve ter cuidado com a palavra. Em Haskell, uma classe não tem objetos nem atributos: ela reúne **tipos**. A ideia mais próxima, em Java, é a de interface.
+:::
+
+### Usando uma restrição
+
+A função abaixo verifica se três números são iguais:
+
+```haskell
+tresIguais :: Int -> Int -> Int -> Bool
+tresIguais m n p = m == n && n == p
+```
+
+Nada na definição é próprio dos inteiros. A única operação usada é `==`. Por isso, o tipo pode ser generalizado para qualquer instância de `Eq`:
+
+```{.haskell .executavel programa="grupos" expressao="tresIguais 'a' 'a' 'b'"}
+tresIguais :: Eq a => a -> a -> a -> Bool
+tresIguais m n p = m == n && n == p
+```
+
+Agora a mesma função serve para caracteres, textos e listas. Teste `tresIguais "sim" "sim" "sim"`.
+
+A restrição é necessária. Sem ela, o tipo `a -> a -> a -> Bool` prometeria que a função serve para **qualquer** tipo, o que é falso. O programa seria recusado, porque nem todo tipo tem a operação `==`.
+
+### Escrever ou não o tipo?
+
+Se a linha do tipo for omitida, Haskell **descobre** o tipo mais geral da função, inclusive com as restrições. A segurança é a mesma: um uso incorreto é recusado do mesmo jeito. Ainda assim, vale a pena escrever o tipo de todas as funções:
+
+- ele é uma documentação que nunca fica desatualizada, pois é verificada pelo compilador;
+- se a definição tiver um engano, o erro aparece na própria função, e não em um lugar distante, que a utiliza;
+- ele permite restringir o uso, quando não queremos a forma mais geral.
+
+## A classe `Ord`
+
+Os tipos cujos valores podem ser **ordenados** formam a classe `Ord`. Simplificando, a sua declaração é:
+
+```haskell
+class Eq a => Ord a where
+  compare              :: a -> a -> Ordering
+  (<), (<=), (>), (>=) :: a -> a -> Bool
+  max, min             :: a -> a -> a
+```
+
+O contexto `Eq a =>` na declaração diz que `Ord` é uma **subclasse** de `Eq`: um tipo só pode pertencer a `Ord` se também pertencer a `Eq`. Assim, uma função com a restrição `Ord a` pode usar também `==` e `/=`.
+
+O método `compare` faz a comparação de uma só vez. O seu resultado é do tipo `Ordering`, que tem três valores: `LT` (menor), `EQ` (igual) e `GT` (maior).
+
+```{.haskell .executavel expressao="(compare 3 5, compare 'b' 'a', compare \"sol\" \"sol\")"}
+-- Sem programa: basta digitar as expressões no interpretador.
+```
+
+As listas são comparadas elemento a elemento, a partir do primeiro, e isso dá aos textos a ordem do dicionário: `"casa" < "caso"` é `True`. Lembre-se, porém, de que as letras maiúsculas vêm antes das minúsculas.
+
+A função `maioresQue` conta quantos elementos de uma lista são maiores que um valor dado. Ela serve para todos os tipos que podem ser ordenados:
+
+```{.haskell .executavel programa="grupos" expressao="maioresQue \"bola\" [\"casa\", \"arco\", \"dado\"]"}
+maioresQue :: Ord a => a -> [a] -> Int
+maioresQue _ [] = 0
+maioresQue x (y:ys)
+  | y > x     = 1 + maioresQue x ys
+  | otherwise = maioresQue x ys
+```
+
+Da mesma forma, a função `ordena`, do @sec-listas, passa a ordenar listas de qualquer tipo da classe `Ord` se o seu tipo for trocado por `Ord a => [a] -> [a]`. As definições não mudam. No módulo `Data.List`, essa função já existe, com o nome `sort`. As funções `maximum` e `minimum`, do Prelude, também exigem `Ord`.
+
+### Mais de uma restrição
+
+Quando uma função usa operações de mais de uma classe, as restrições são escritas entre parênteses, separadas por vírgulas:
+
+```{.haskell .executavel programa="grupos" expressao="relatorio [7, 2, 9]"}
+relatorio :: (Ord a, Show a) => [a] -> String
+relatorio xs =
+  "de " ++ show (minimum xs) ++ " a " ++ show (maximum xs)
+```
+
+## Tipos novos nas classes
+
+As classes ficam mais interessantes quando criamos os nossos próprios tipos. O @sec-tipos trata desse assunto em detalhes. Aqui, basta uma forma simples da declaração **`data`**:
+
+```haskell
+data Ponto = Ponto Double Double
+```
+
+À esquerda do sinal de igual está o nome do **tipo**, `Ponto`. À direita está o **construtor**, que também chamamos de `Ponto`, seguido dos tipos dos seus componentes. O construtor é usado para criar um valor, como `Ponto 1.5 2`, e como padrão, para obter os componentes.
+
+Um tipo novo não pertence a nenhuma classe. Se tentarmos comparar dois pontos, ou apenas mostrar um deles, o programa é recusado.
+
+### Uma instância de `Eq`
+
+Para que os pontos possam ser comparados, declaramos `Ponto` como instância de `Eq` e definimos `==`:
+
+```{.haskell .executavel programa="ponto" expressao="Ponto 1 2 == Ponto 1 3"}
+data Ponto = Ponto Double Double
+
+instance Eq Ponto where
+  Ponto x1 y1 == Ponto x2 y2 = x1 == x2 && y1 == y2
+```
+
+As comparações à direita são entre números do tipo `Double`, que já são instâncias de `Eq`. A definição de `==` para pontos é construída a partir delas. Teste também `Ponto 1 2 /= Ponto 1 3`: não definimos `/=`, mas a classe tem uma definição padrão.
+
+Com a instância, todas as funções que exigem `Eq` passam a aceitar pontos, como `elem (Ponto 0 0) [Ponto 1 2, Ponto 0 0]`.
+
+Agora avalie somente `Ponto 1 2`. O interpretador responde com um erro: ele não sabe **mostrar** um ponto, porque `Ponto` não é instância de `Show`.
+
+### Uma instância de `Show`
+
+A classe `Show` reúne os tipos que podem ser convertidos em texto. O interpretador usa a função `show` para exibir cada resultado. Para criar uma instância, basta definir `show`:
+
+```{.haskell .executavel programa="datas" expressao="Data 25 12 2026"}
+data Data = Data Int Int Int
+
+instance Show Data where
+  show (Data d m a) = show d ++ "/" ++ show m ++ "/" ++ show a
+```
+
+O `show` do lado direito é aplicado a números inteiros. É a mesma função, mas de outra instância: Haskell escolhe a definição de acordo com o tipo do argumento.
+
+### Uma instância de `Ord`
+
+Suponha que queremos ordenar produtos pelo preço. Para `Ord`, basta definir `compare`, ou então `<=`. Os outros métodos têm definições padrão, feitas a partir desses. Como `Ord` é subclasse de `Eq`, precisamos das duas instâncias:
+
+```{.haskell .executavel programa="produtos" expressao="minimum [Produto \"caneta\" 3.5, Produto \"lapis\" 1.2, Produto \"caderno\" 18]"}
+data Produto = Produto String Double
+  deriving Show
+
+instance Eq Produto where
+  Produto _ p1 == Produto _ p2 = p1 == p2
+
+instance Ord Produto where
+  compare (Produto _ p1) (Produto _ p2) = compare p1 p2
+```
+
+A linha `deriving Show` é explicada na próxima seção. A expressão sugerida encontra o produto mais barato com a função `minimum`, que não foi escrita para produtos, mas aceita qualquer tipo da classe `Ord`.
+
+### Propriedades esperadas
+
+O compilador verifica os tipos das instâncias, mas não o seu significado. Quem escreve a instância deve garantir algumas propriedades, com as quais as outras funções contam:
+
+- em `Eq`, todo valor é igual a si mesmo; se `x == y`, então `y == x`; se `x == y` e `y == z`, então `x == z`;
+- em `Ord`, a ordem deve **concordar com a igualdade**: `compare x y` deve ser `EQ` exatamente quando `x == y`.
+
+Nos produtos, a segunda propriedade vale porque as duas instâncias olham só para o preço. O custo dessa escolha é que dois produtos diferentes, com o mesmo preço, são considerados iguais. Veremos adiante uma alternativa melhor.
+
+## Derivação automática
+
+Escrever instâncias para cada tipo seria repetitivo, pois a maioria delas segue o mesmo esquema. Com a palavra **`deriving`**, o compilador escreve as instâncias por nós:
+
+```{.haskell .executavel programa="pessoas" expressao="sort turma"}
+import Data.List
+
+data Pessoa = Pessoa String Int
+  deriving (Eq, Ord, Show)
+
+turma :: [Pessoa]
+turma = [Pessoa "Marcos" 11, Pessoa "Joao" 12, Pessoa "Joao" 10]
+```
+
+As instâncias derivadas funcionam assim:
+
+- **`Eq`**: dois valores são iguais quando todos os componentes são iguais;
+- **`Ord`**: os componentes são comparados da esquerda para a direita, e o primeiro que for diferente decide. Aqui, compara-se o nome e, se os nomes são iguais, a idade;
+- **`Show`**: o texto é a expressão que cria o valor, como `Pessoa "Joao" 12`.
+
+A ordem dos nomes na lista do `deriving` não importa. O que importa é que `Ord` só pode ser derivada se o tipo também pertencer a `Eq`. Além disso, os tipos de todos os componentes precisam pertencer à classe derivada: um tipo com uma função entre os componentes não pode derivar `Eq`.
+
+### Quando não derivar
+
+A derivação automática é a escolha certa na maioria dos casos, mas o seu resultado nem sempre é o que queremos. Veja o que acontece com as datas, se a ordem for derivada:
+
+```haskell
+data Data = Data Int Int Int
+  deriving (Eq, Ord)
+
+Data 25 12 2026 < Data 1 1 2027     -- False!
+```
+
+Os componentes são comparados da esquerda para a direita, e o primeiro é o dia. Como 25 é maior que 1, a data de 2026 é considerada maior que a de 2027. A ordem correta compara primeiro o ano, depois o mês e, por fim, o dia. Uma forma simples de escrevê-la é comparar triplas, que também seguem a ordem da esquerda para a direita:
+
+```{.haskell .executavel programa="datas" expressao="Data 25 12 2026 < Data 1 1 2027"}
+instance Eq Data where
+  Data d1 m1 a1 == Data d2 m2 a2 = (d1, m1, a1) == (d2, m2, a2)
+
+instance Ord Data where
+  compare (Data d1 m1 a1) (Data d2 m2 a2) =
+    compare (a1, m1, d1) (a2, m2, d2)
+```
+
+Outra solução seria declarar os componentes na ordem ano, mês e dia, e derivar `Ord`. A ordem dos componentes, em um tipo que deriva `Ord`, é uma decisão importante.
+
+### Várias ordens para o mesmo tipo
+
+Um tipo só pode ter **uma** instância de cada classe. Mas podemos querer uma lista de pessoas ora por nome, ora por idade. Para isso, em vez de mudar a instância, usamos uma função de alta ordem. A função `sortBy`, do módulo `Data.List`, recebe como argumento a função de comparação:
+
+```{.haskell .executavel programa="pessoas" expressao="porIdade turma"}
+idade :: Pessoa -> Int
+idade (Pessoa _ i) = i
+
+porIdade :: [Pessoa] -> [Pessoa]
+porIdade ps = sortBy (\p q -> compare (idade p) (idade q)) ps
+```
+
+Compare o resultado com o de `sort turma`. Para a ordem decrescente, basta trocar `p` e `q` na comparação. Essa é também a melhor solução para os produtos: eles podem derivar `Eq`, sem que dois produtos diferentes sejam considerados iguais, e ser ordenados por preço quando for necessário.
+
+Evite escrever uma instância de `Ord` que compare só o nome em um tipo cuja igualdade compare todos os componentes. Duas pessoas de mesmo nome e idades diferentes não seriam iguais, mas `compare` daria `EQ`, contra a propriedade da seção anterior.
+
+## Instâncias com restrições
+
+Como as listas podem pertencer a `Eq`, se os elementos podem ser de qualquer tipo? A resposta é uma instância com contexto. Ela poderia ser escrita assim:
+
+```haskell
+instance Eq a => Eq [a] where
+  []     == []     = True
+  (x:xs) == (y:ys) = x == y && xs == ys
+  _      == _      = False
+```
+
+A primeira linha diz: "**se** `a` pertence a `Eq`, **então** `[a]` também pertence". Na segunda equação aparecem duas igualdades diferentes: `x == y` compara elementos, e `xs == ys` compara listas, de forma recursiva.
+
+A partir de uma única declaração, Haskell sabe comparar listas de números, textos, listas de textos e assim por diante. O mesmo mecanismo é usado para as tuplas, e nas classes `Ord` e `Show`.
+
+## As classes numéricas
+
+Os números também são organizados em classes. Isso explica alguns tipos que o interpretador mostra e algumas mensagens de erro:
+
+| Classe | Operações | Instâncias |
+|---|---|---|
+| `Num` | `+`, `-`, `*`, `abs` | `Int`, `Integer`, `Double` |
+| `Integral` | `div`, `mod` | `Int`, `Integer` |
+| `Fractional` | `/` | `Double` |
+
+O número 5, escrito em um programa, tem o tipo `Num a => a`: ele pode ser de qualquer tipo numérico, de acordo com o contexto em que aparece. Por isso, `5 + 2.5` é aceita. Mas, se `n` é do tipo `Int`, `n + 2.5` é recusada, pois o tipo de `n` já está decidido. É nesse caso que usamos `fromIntegral`, vista no @sec-recursao.
+
+A soma dos elementos de uma lista pode, então, servir para todos os tipos numéricos:
+
+```{.haskell .executavel programa="grupos" expressao="(somaLista [1, 2, 3], somaLista [0.5, 0.25])"}
+somaLista :: Num a => [a] -> a
+somaLista xs = foldr (+) 0 xs
+```
+
+Quando o GHC mostra um erro como `No instance for (Num Char)`, ele quer dizer que um caractere foi usado no lugar de um número, como em `'7' + 1`.
+
+## Criando uma classe
+
+Também podemos declarar as nossas classes. Suponha que um programa trabalhe com várias figuras geométricas, cada uma com um tipo e uma fórmula para a área:
+
+```{.haskell .executavel programa="figuras" expressao="descricao (Retangulo 2 3.5)"}
+class Figura a where
+  area      :: a -> Double
+  descricao :: a -> String
+  descricao f = "figura de area " ++ show (area f)
+
+data Retangulo = Retangulo Double Double
+data Circulo   = Circulo Double
+
+instance Figura Retangulo where
+  area (Retangulo b h) = b * h
+
+instance Figura Circulo where
+  area (Circulo r) = pi * r * r
+  descricao c = "circulo de area " ++ show (area c)
+```
+
+O método `descricao` tem uma definição padrão, que o retângulo aproveita e o círculo substitui. Com a classe, uma função pode ser escrita uma vez e usada com qualquer figura, inclusive com as que forem criadas depois:
+
+```{.haskell .executavel programa="figuras" expressao="maiorArea (Retangulo 2 3) (Retangulo 1 5)"}
+maiorArea :: Figura a => a -> a -> Double
+maiorArea f g = max (area f) (area g)
+```
+
+Repare que os dois argumentos têm o mesmo tipo `a`. Não é possível comparar um retângulo com um círculo usando `maiorArea`, nem colocá-los na mesma lista. No @sec-tipos, veremos outra forma de representar as figuras, com um único tipo, que permite isso. Na prática, criamos poucas classes: use uma quando vários tipos realmente compartilham operações.
+
+## Resumo
+
+- Uma função monomórfica serve para um tipo. Uma polimórfica serve para todos, com a mesma definição. Uma sobrecarregada serve para os tipos de uma classe, com uma definição para cada um.
+- `Eq a =>` restringe a variável `a` aos tipos da classe `Eq`.
+- `Eq` trata da igualdade, `Ord`, da ordem, e `Show`, da conversão em texto. `Ord` é subclasse de `Eq`.
+- `instance` diz como um tipo realiza os métodos de uma classe, e `deriving` cria a instância automaticamente.
+- A ordem derivada compara os componentes da esquerda para a direita. Para outras ordens, use uma instância própria ou `sortBy`.
+
+## Exercícios
+
+1. Classifique cada função como monomórfica, polimórfica ou sobrecarregada e dê o seu tipo mais geral.
+   (a) `f x = (x, x)`
+   (b) `g x y = x < y || x == y`
+   (c) `h c = isDigit c`
+   (d) `k xs = show (length xs)`
+2. Explique por que cada expressão é recusada.
+   (a) `1 == "1"`
+   (b) `(\x -> x + 1) == (\x -> 1 + x)`
+   (c) `maximum [Ponto 1 2, Ponto 3 4]`
+3. Escreva `pertence :: Eq a => a -> [a] -> Bool`, com o mesmo efeito de `elem`. O que acontece se a restrição for retirada?
+4. Escreva `semRepeticao :: Eq a => [a] -> [a]`, que retira os elementos repetidos de uma lista, mantendo a primeira ocorrência de cada um.
+5. Escreva `ordenada :: Ord a => [a] -> Bool`, que verifica se uma lista está em ordem crescente. Use-a com números e com textos.
+6. Generalize as funções `insere` e `ordena`, do @sec-listas, para a classe `Ord`. Depois, ordene uma lista de textos e uma lista de pares.
+7. Defina um tipo `Fracao`, com numerador e denominador inteiros. Escreva uma instância de `Show`, que mostra a fração no formato `1/2`, e uma de `Eq`, em que `1/2` e `2/4` são iguais. Por que `deriving Eq` não serve aqui?
+8. Escreva uma instância de `Ord` para o tipo `Fracao`, supondo denominadores positivos. Ela concorda com a sua instância de `Eq`?
+9. Defina um tipo `Horario`, com hora e minuto, que derive `Eq` e `Ord` e seja mostrado no formato `08:05`.
+10. Considere o tipo `Pessoa` deste capítulo.
+    (a) Escreva uma função que ordena uma lista de pessoas da mais velha para a mais nova.
+    (b) Modifique a comparação para que, em caso de idades iguais, seja usada a ordem alfabética.
+11. Escreva a instância de `Ord` para listas, com contexto, definindo `compare`. Não a teste com as listas do Prelude, que já têm uma instância. Em vez disso, escreva uma função `comparaListas :: Ord a => [a] -> [a] -> Ordering`.
+12. Acrescente à classe `Figura` o método `perimetro` e atualize as instâncias. Depois, crie um tipo para os triângulos, dados pelos três lados, e torne-o instância da classe. Dica: use a fórmula de Heron para a área.
+
+## Leituras complementares {.unnumbered}
+
+A sobrecarga e as classes de tipos são tratadas por @thompson-haskell. Em @learnyouahaskell, há uma apresentação das classes mais usadas e exemplos de como criar as próprias classes.

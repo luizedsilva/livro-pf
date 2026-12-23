@@ -1,0 +1,123 @@
+/* Blocos de Haskell executáveis (livro-haskell.js) */
+
+.hs-bloco {
+  border: 1px solid #d5dbe5;
+  border-radius: 8px;
+  margin: 1.2em 0;
+  background: #fbfcfe;
+  overflow: hidden;
+}
+
+.hs-bloco.hs-modificado { border-color: #e0a800; }
+
+.hs-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  background: #eef2f8;
+  border-bottom: 1px solid #d5dbe5;
+  font-size: 0.82rem;
+}
+
+.hs-tag { color: #4a5568; font-weight: 600; }
+.hs-spacer { flex: 1; }
+
+.hs-bloco > div.sourceCode,
+.hs-bloco pre.sourceCode {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+}
+
+.hs-editor {
+  display: block;
+  width: 100%;
+  border: 0;
+  margin: 0;
+  padding: 0.75em 1em;
+  font-family: SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  font-size: 0.875em;
+  line-height: 1.5;
+  background: #fffdf3;
+  color: #1d2330;
+  resize: vertical;
+  outline: none;
+  tab-size: 4;
+}
+
+.hs-queryrow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border-top: 1px solid #d5dbe5;
+  background: #fff;
+}
+
+.hs-prompt {
+  font-family: SFMono-Regular, Menlo, Consolas, monospace;
+  font-weight: 700;
+  color: #1f5fbf;
+}
+
+.hs-query {
+  flex: 1;
+  min-width: 0;
+  font-family: SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.9rem;
+  padding: 5px 8px;
+  border: 1px solid #cbd3df;
+  border-radius: 6px;
+}
+
+.hs-query:focus { outline: 2px solid #9cbcf0; border-color: #1f5fbf; }
+
+.hs-btn {
+  font: inherit;
+  font-size: 0.82rem;
+  padding: 4px 10px;
+  border: 1px solid #cbd3df;
+  border-radius: 6px;
+  background: #fff;
+  color: #1d2330;
+  cursor: pointer;
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+.hs-btn:hover:not(:disabled) { background: #f3f6fb; border-color: #9aa8bd; }
+.hs-btn:disabled { opacity: 0.45; cursor: default; }
+.hs-btn.hs-primary { background: #1f5fbf; border-color: #1f5fbf; color: #fff; font-weight: 600; }
+.hs-btn.hs-primary:hover:not(:disabled) { background: #174a96; }
+.hs-link { color: #1f5fbf; }
+
+.hs-output {
+  margin: 0;
+  padding: 8px 12px;
+  max-height: 480px;
+  overflow: auto;
+  background: #111827;
+  color: #e5e7eb;
+  font-size: 0.85rem;
+  line-height: 1.45;
+  border-radius: 0;
+  white-space: pre-wrap;
+}
+
+.hs-output .hs-echo { color: #93c5fd; }
+.hs-output .hs-answer { color: #86efac; font-weight: 600; }
+.hs-output .hs-aviso { color: #fca5a5; font-weight: 600; }
+.hs-output .hs-err { color: #fbbf24; }
+.hs-output .hs-info { color: #9ca3af; font-style: italic; }
+
+@media (max-width: 640px) {
+  .hs-queryrow { flex-wrap: wrap; }
+  .hs-query { flex-basis: 100%; order: 2; }
+  .hs-prompt { order: 1; }
+  .hs-btn { order: 3; }
+}
+
+/* O Quarto envolve o código em outros elementos, com margem própria. */
+.hs-bloco div.sourceCode,
+.hs-bloco .code-copy-outer-scaffold { margin: 0; }
